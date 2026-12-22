@@ -76,6 +76,34 @@ checks, security review and the release checklist. Apply platform signing and
 notarization where required, then regenerate digests and sign the final bytes
 before preparing a separately approved draft.
 
+## Native Linux distribution candidates
+
+Run **Native Linux release candidates** from the same commit as the desktop workflow.
+This protected GitHub Actions workflow builds the command-line tools, daemon, server,
+and network helper in the target distribution, then installs and removes the package
+inside that distribution. The dedicated desktop DEB and RPM remain in the desktop
+workflow.
+
+| Distribution used for the build | Output | Architectures |
+| --- | --- | --- |
+| Debian 12 and Ubuntu 24.04 | DEB, built per distribution | x86_64, ARM64 |
+| Fedora 43 and Rocky Linux 9 | RPM, built per distribution | x86_64, ARM64 |
+| openSUSE Leap 16 and Tumbleweed | RPM, built per distribution | x86_64, ARM64 |
+| Arch Linux | pacman package | x86_64 |
+| Alpine 3.23 | APK for Alpine Linux and OpenRC | x86_64, ARM64 |
+
+Use the combined `ordonnanz-v<version>-<commit>-native-linux-unsigned` artifact for
+review. It contains one package per matrix target plus the manifest and SHA-256 sums.
+Verify that both workflow manifests reference the same commit. Apply the authorized
+release signing process before staging installers for publication. The Alpine candidate
+uses a disposable package key for installation checks. A public Alpine package requires
+the authorized packaging signature.
+
+NixOS uses the flake definition. OpenWrt uses a separate SDK and architecture-specific
+package feed. The hosted workflow checks OpenWrt integration scripts. Downloadable Nix
+closures and OpenWrt router packages require their own builds. The Alpine APK is a Linux
+package. The release workflow has no Android installer job.
+
 ## Local desktop upgrade verification
 
 On 2026-12-22, fresh ARM64 builds of version `0.1.0` were installed over
