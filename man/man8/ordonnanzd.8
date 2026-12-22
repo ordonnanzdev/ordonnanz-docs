@@ -1,0 +1,83 @@
+.TH ORDONNANZD 8 "2026-12-18" "ordonnanz 0.1.0" "System Administration"
+.SH NAME
+ordonnanzd \- ordonnanz client daemon
+.SH SYNOPSIS
+.B ordonnanzd serve
+[\fB\-\-socket\fR \fIPATH\fR]
+[\fB\-\-profiles-dir\fR \fIDIR\fR]
+[\fB\-\-state-dir\fR \fIDIR\fR]
+[\fB\-\-helper-socket\fR \fIPATH\fR]
+[\fB\-\-ne-socket\fR \fIPATH\fR | \fB\-\-ne-mach-service\fR \fINAME\fR]
+[\fB\-\-no-os-proxy\fR]
+[\fB\-\-interface\fR \fINAME\fR]
+[\fB\-\-mtu\fR \fIBYTES\fR]
+.PP
+.B ordonnanzd up
+\fB\-\-helper-socket\fR \fIPATH\fR
+[\fB\-\-profile\fR \fIFILE\fR]
+[\fB\-\-interface\fR \fINAME\fR]
+[\fB\-\-mtu\fR \fIBYTES\fR]
+[\fB\-\-state-dir\fR \fIDIR\fR]
+.SH DESCRIPTION
+.B ordonnanzd
+is the unprivileged ordonnanz client daemon. It owns tunnel state, the local control API
+and the probe subsystem. The desktop application and the
+.BR ordonnanz (1)
+CLI talk to it over an owner-only control socket.
+.SH COMMANDS
+.TP
+.B serve
+Serve the local control socket API under \fB/v1\fR. The default socket is
+.IR $XDG_RUNTIME_DIR/ordonnanz/control.sock .
+The socket is created with mode 0600 and only peers with the daemon's effective uid are
+accepted.
+.TP
+.B up
+Bring a tunnel up through the privileged helper, probe it and tear it down again. Exits 0
+only when every leak invariant passes.
+.SH OPTIONS
+.TP
+.BI \-\-socket " PATH"
+Control socket path.
+.TP
+.BI \-\-profiles-dir " DIR"
+Directory holding profile files; defaults to the XDG profiles directory.
+.TP
+.BI \-\-state-dir " DIR"
+Directory for durable daemon state and resolver snapshots.
+.TP
+.BI \-\-helper-socket " PATH"
+Privileged helper socket. On Linux the package default is
+.IR /run/ordonnanz/helper.sock .
+.TP
+.BI \-\-ne-socket " PATH"
+Development Unix socket for an unsigned local macOS Network Extension provider.
+.TP
+.BI \-\-ne-mach-service " NAME"
+Signed macOS Network Extension provider Mach service name.
+.TP
+.B \-\-no-os-proxy
+Do not modify operating-system system-proxy settings in system-proxy mode.
+.TP
+.BI \-\-interface " NAME"
+TUN interface name used with a helper socket.
+.TP
+.BI \-\-mtu " BYTES"
+Tunnel MTU used with a helper socket.
+.TP
+.BI \-\-profile " FILE"
+Profile file used by the standalone up command.
+.SH ENVIRONMENT
+.TP
+.B ORDONNANZ_DAEMON_SOCKET
+Overrides the control socket path used by the desktop host and CLI.
+.TP
+.B XDG_RUNTIME_DIR ", " XDG_STATE_HOME
+Choose default runtime and state directories on Unix.
+.SH SECURITY
+The daemon never logs or persists secrets in plain text, writes control sockets with mode
+0600 and refuses peer uids other than its own. TLS is not built into the control API.
+.SH SEE ALSO
+.BR ordonnanz (1),
+.BR ordonnanz-helper (8),
+.BR ordonnanz-server (8)

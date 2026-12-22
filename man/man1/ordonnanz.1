@@ -1,0 +1,126 @@
+.TH ORDONNANZ 1 "2026-12-18" "ordonnanz 0.1.0" "User Commands"
+.SH NAME
+ordonnanz \- command-line client for the ordonnanz core
+.SH SYNOPSIS
+.B ordonnanz
+.I <COMMAND>
+[\fIOPTIONS\fR]
+.SH DESCRIPTION
+.B ordonnanz
+is the command-line interface for the ordonnanz core. It validates, formats, migrates,
+imports and explains configuration profiles, and controls the local
+.BR ordonnanzd (8)
+daemon over its owner-only control socket.
+.SH COMMANDS
+.TP
+.B check \fIFILE\fR [\fB\-\-format\fR text|json|sarif]
+Parse and validate a configuration file.
+.TP
+.B fmt \fIFILE\fR [\fB\-\-check\fR | \fB\-\-write\fR]
+Rewrite a configuration file in canonical form while keeping every comment.
+.TP
+.B migrate \fIFILE\fR [\fB\-\-check\fR]
+Migrate a configuration file to the current
+.BR config_version .
+.TP
+.B template [\fINAME\fR]
+List the shipped templates, or print one to standard output.
+.TP
+.B explain \fIFILE\fR \fB\-\-domain\fR \fIDOMAIN\fR [\fB\-\-port\fR \fIPORT\fR]
+Trace where a flow would go under a configuration.
+.TP
+.B import \fILINK\fR [\fB\-\-output\fR \fIFILE\fR]
+Import a share link into a canonical configuration profile.
+.TP
+.B paths
+Print the XDG paths ordonnanz uses.
+.TP
+.B dns \fIlist\fR|\fItest\fR|\fIstatus\fR|\fIflush\fR
+Inspect the resolver catalog and run resolver measurements.
+.TP
+.B route \fIset\fR|\fIlist\fR|\fItest\fR
+Update or inspect the split routing policy database.
+.TP
+.B lsp
+Speak the Language Server Protocol over standard input and output for editors.
+.TP
+.B status [\fB\-\-watch\fR[=\fISECS\fR]] [\fB\-\-json\fR]
+Query the running client daemon.
+.TP
+.B up [\fIPROFILE\fR] [\fB\-\-detach\fR | \fB\-\-wait\fR[=\fISECS\fR]]
+Ask the daemon to activate a profile.
+.TP
+.B down [\fB\-\-force\fR]
+Ask the daemon to tear the tunnel down.
+.TP
+.B apply \fIFILE\fR|\fB\-\fR [\fB\-\-dry-run\fR]
+Validate and apply a configuration through the daemon.
+.TP
+.B profile list
+List profiles through the daemon.
+.TP
+.B logs [\fB\-\-follow\fR] [\fB\-\-since\fR \fIN\fR]
+Read daemon logs over the control socket.
+.TP
+.B probe
+Run daemon leak and connectivity probes.
+.TP
+.B events
+Read daemon state-change events over the control socket.
+.TP
+.B completions \fIbash\fR|\fIzsh\fR|\fIfish\fR
+Generate shell completion scripts.
+.TP
+.B tui [\fB\-\-once\fR] [\fB\-\-json\fR]
+Open the terminal dashboard over the daemon control socket.
+.TP
+.B version
+Print the build version.
+.TP
+.B help [\fICOMMAND\fR]
+Print help for the command tree.
+.SH OPTIONS
+.TP
+.BR \-h , " \-\-help"
+Print help.
+.TP
+.BR \-V , " \-\-version"
+Print version information.
+.SH EXIT STATUS
+.TP
+.B 0
+Success.
+.TP
+.B 1
+Runtime failure or validation errors found by
+.BR check .
+.TP
+.B 2
+Input file could not be read.
+.TP
+.B 64
+Usage error.
+.TP
+.B 69
+Daemon unavailable.
+.TP
+.B 77
+Privilege or peer authorization denied.
+.TP
+.B 78
+Invalid configuration.
+.SH FILES
+.TP
+.I ~/.local/bin/ordonnanz
+Per-user CLI installed by the desktop Core page.
+.TP
+.I ~/.local/share/doc/ordonnanz/
+Installed README and user guide pages.
+.TP
+.I ~/.local/share/man/man1/ordonnanz.1
+This manual page.
+.SH SEE ALSO
+.BR ordonnanzd (8),
+.BR ordonnanz-helper (8),
+.BR ordonnanz-server (8),
+.BR ordonnanz-mcp (1)

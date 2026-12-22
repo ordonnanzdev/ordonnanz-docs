@@ -1,0 +1,69 @@
+.TH ORDONNANZ-SERVER 8 "2026-12-18" "ordonnanz 0.1.0" "System Administration"
+.SH NAME
+ordonnanz-server \- ordonnanz control plane and API server
+.SH SYNOPSIS
+.B ordonnanz-server serve
+\fB\-\-database\fR \fIFILE\fR
+[\fB\-\-listen\fR \fIADDR\fR]
+[\fB\-\-allow-remote\fR]
+.PP
+.B ordonnanz-server check
+\fB\-\-database\fR \fIFILE\fR
+.PP
+.B ordonnanz-server backup
+\fB\-\-database\fR \fIFILE\fR
+\fB\-\-to\fR \fIFILE\fR
+.PP
+.B ordonnanz-server restore
+\fB\-\-database\fR \fIFILE\fR
+\fB\-\-from\fR \fIFILE\fR
+.PP
+.B ordonnanz-server token create|list|revoke
+.SH DESCRIPTION
+.B ordonnanz-server
+serves the ordonnanz server control API from a SQLite database. The database is created and
+migrated when missing. Tokens use read and write scopes; token secrets are printed only once
+when created.
+.SH COMMANDS
+.TP
+.B serve
+Open the database, load the server routing policy and serve the control API. The default
+listen address is \fB127.0.0.1:8787\fR. Binding a non-loopback address is refused unless
+\fB\-\-allow-remote\fR is given; the API has authentication but no built-in TLS.
+.TP
+.B check
+Print the schema version of a database file.
+.TP
+.B backup
+Copy the database into a verified backup file; the destination must not exist.
+.TP
+.B restore
+Replace the database with a verified backup file. Stop the server first.
+.TP
+.B token create
+Create a token and print its secret once.
+.TP
+.B token list
+List token metadata without secrets.
+.TP
+.B token revoke
+Revoke a token by id.
+.SH OPTIONS
+.TP
+.BI \-\-database " FILE"
+SQLite database file.
+.TP
+.BI \-\-listen " ADDR"
+Listen address for serve. Defaults to \fB127.0.0.1:8787\fR.
+.TP
+.B \-\-allow-remote
+Permit binding a non-loopback listen address.
+.TP
+.BI \-\-to " FILE"
+Destination of backup.
+.TP
+.BI \-\-from " FILE"
+Source of restore.
+.SH SEE ALSO
+.BR ordonnanzd (8),
+.BR ordonnanz (1)

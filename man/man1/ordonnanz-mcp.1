@@ -1,0 +1,43 @@
+.TH ORDONNANZ-MCP 1 "2026-12-18" "ordonnanz 0.1.0" "User Commands"
+.SH NAME
+ordonnanz-mcp \- Model Context Protocol adapter for the ordonnanz core
+.SH SYNOPSIS
+.B ordonnanz-mcp
+[\fB\-\-stdio\fR | \fB\-\-http\fR \fIADDR\fR]
+[\fB\-\-socket\fR \fIPATH\fR] [\fB\-\-eval\fR]
+.SH DESCRIPTION
+.B ordonnanz-mcp
+exposes the ordonnanz configuration checker and daemon control API as a Model Context
+Protocol server. It is a thin adapter over the validation library and the daemon control
+socket. Keep profile credentials private and use only trusted stdio hosts.
+.SH OPTIONS
+.TP
+.B \-\-stdio
+Serve MCP over standard input and output (the default transport).
+.TP
+.BI \-\-http " ADDR"
+Serve validation and protocol recommendations only on a loopback IP and port.
+Set ORDONNANZ_MCP_TOKEN to 64 random hex digits and send that value as a Bearer
+token with every request. Never use a provider key. Browser origins are refused.
+.TP
+.BI \-\-socket " PATH"
+Use the given daemon control socket instead of the default XDG runtime path.
+.TP
+.B \-\-eval
+Run the built-in scripted evaluation suite and print a JSON report.
+.TP
+.BR \-h , " \-\-help"
+Print usage.
+.SH EXIT STATUS
+.TP
+.B 0
+Success.
+.TP
+.B 1
+Evaluation failed, transport failed or configuration was rejected.
+.TP
+.B 64
+Unknown or incomplete argument.
+.SH SEE ALSO
+.BR ordonnanz (1),
+.BR ordonnanzd (8)

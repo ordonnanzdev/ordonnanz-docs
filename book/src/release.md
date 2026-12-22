@@ -1,0 +1,153 @@
+# Release process
+
+## Versioning
+
+One workspace version, inherited by every crate (`version.workspace = true`). Semantic
+versioning, because operators reason about compatibility; the configuration schema carries
+its own `config_version` independent of the crate version. `Cargo.lock` is committed and CI
+builds with `--locked`.
+
+## Tag convention
+
+`vMAJOR.MINOR.PATCH`, created from a commit where `cargo xtask check --strict` is green and
+`cargo xtask release --dry-run` reports every artifact consistent. The tag message is the
+CHANGELOG section for that version.
+
+## Desktop release candidates
+
+Use **Actions → Desktop release candidates → Run workflow** on `main` to test
+the pipeline without creating a tag. An existing annotated `vMAJOR.MINOR.PATCH`
+tag also starts the workflow when pushed. The tag must point to a commit on
+the history of `main`. Its version must match the workspace and its message
+must contain exactly the corresponding dated changelog section, including
+the `## [MAJOR.MINOR.PATCH] - YYYY-MM-DD` heading. Keep the notes under
+Unreleased until a release has been approved.
+
+Before enabling the workflow, configure the workspace repository as follows.
+
+1. Give the workflow read access to the workspace repository through its scoped
+   GitHub Actions token. Keep credentials out of the repository and release files.
+2. Protect `main` and the `v*` tag namespace. Configure the
+   `desktop-candidates` environment with required reviewers and restrict it to
+   the approved branch and tags. Review the exact revision and workflow before
+   approving builds. A workflow environment name alone does not enforce review.
+3. Enable hosted Windows, macOS and Ubuntu runners for x64 and ARM64. The
+   Windows build needs access to the pinned tunnel library and the web runtime.
+   The tunnel library must pass the digest check before the desktop build.
+
+The source job checks the ref and runs release automation tests. The verification
+job verifies the complete source checkout and component versions, tests the desktop and panel, and runs the
+strict workspace, packaging and conformance checks. Six native jobs then build
+the UI, core programs and desktop host in order. Each job inspects its packages
+and runs the release dry run against the populated build tree before uploading.
+
+| Host | x64 and ARM64 output per architecture |
+| --- | --- |
+| Windows | NSIS setup EXE |
+| macOS | PKG with locally signed app |
+| Ubuntu | DEB and RPM |
+
+Download the final `ordonnanz-v<version>-<commit>-unsigned` Actions artifact
+within seven days. It appears only after all six jobs pass. It contains eight
+installers, `manifest.json` with the source commit, sizes and digests, and
+`SHA256SUMS`. Run `sha256sum --check SHA256SUMS` from the extracted directory
+on Linux. A missing file, an unexpected file or a changed digest stops assembly.
+Individual job artifacts are intermediate results.
+
+These unsigned files are for verification only. Public repository artifacts can
+be downloaded by other users. Approve a build only for material cleared for public access. The workflow has read-only repository
+access. It does not create tags, drafts or releases. A successful build still
+requires native install, upgrade and rollback testing, independent reproducibility
+checks, security review and the release checklist. Apply platform signing and
+notarization where required, then regenerate digests and sign the final bytes
+before preparing a separately approved draft.
+
+## Before a release
+
+{{#include media/release.html}}
+
+```bash
+cargo xtask check --strict
+cargo xtask release --dry-run
+```
+
+The dry run verifies the generated artifacts and the layering rules, scans `target/release`
+for reference-oracle binary names or markers when that directory exists, and reports the
+signing tooling, reproducible-profile and upgrade-path status. The storage upgrade test opens
+a v1 database, applies the full migration chain preserving legacy rows, rolls back to v1, and
+upgrades again; backing up before a migration remains required because down migrations drop
+new columns. `cargo xtask conformance` validates the pinned oracle manifest in
+`tests/conformance/oracles.json` and reports which CI oracle variables are configured; no
+oracle binary is ever downloaded or shipped.
+
+## Reproducible builds
+
+`cargo xtask reproducible [--target <triple>] [--source-date-epoch <seconds>]` builds all
+five release binaries twice into isolated target directories
+(`target/reproducibility/a` and `target/reproducibility/b`) and compares their SHA-256
+manifests. The command pins the release profile (`codegen-units = 1`, no LTO, debug info or
+incremental state), sets `SOURCE_DATE_EPOCH` (default `0`), removes compiler wrappers,
+and remaps workspace, Cargo home, Rust sysroot and target paths via
+`--remap-path-prefix`, so differing host/container paths cannot change the bytes. It writes
+`target/reproducibility/report.json` and fails if any size or hash differs. Signing
+(`O-06`), reproducible verification (`O-07`), the upgrade path (`O-08`) and packaging
+(`X-07`) are in place: `cargo xtask package --check` validates the distribution
+definitions and `cargo xtask package --format all --profile release` writes the Debian
+package, deterministic static archive and artifact metadata under `target/packages`; a
+real release still requires the full release checklist (`O-10`).
+
+## Signing
+
+Release artifacts are signed with Ed25519 over their SHA-256 digest and ship a
+`<artifact>.sig.json` envelope (`scheme: ed25519-sha256-v1`, artifact name, digest, public
+key and signature hex). Generate a seed once with `cargo xtask sign-keygen --output
+signing.key` (the file is written `0600`; keep it out of the repository), sign each artifact
+with `cargo xtask sign target/release/ordonnanzd --key-file signing.key`, and verify with the
+caller-pinned public key: `cargo xtask verify-signature <artifact> --signature
+<artifact>.sig.json --public-key <hex>`. Verification refuses a wrong scheme or artifact
+name, a mismatched public key, a digest mismatch or a bad signature; the signing tests cover
+the round trip, tampering and key mismatch.
+
+Generate desktop update metadata from an approved checkout after producing the final
+signed and, where required, notarized package. `sign-update` uses that checkout's workspace
+version and the same authorized Ed25519 key. For example, with release files and the key
+already staged by the operator:
+
+```bash
+cargo xtask sign-update PACKAGE --key-file SIGNING_KEY --channel stable \
+  --target macos-aarch64 --url https://updates.example/packages/PACKAGE \
+  --notes-file RELEASE_NOTES > macos-aarch64.json
+```
+
+The command writes only JSON to standard output. Place the manifest under the channel and
+target path described in [desktop distribution](desktop-distribution.md) when publishing to
+the approved audience. The artifact URL should identify one immutable versioned package.
+
+For private GitHub Releases, attach the manifest as `ordonnanz-update-<os>-<arch>.json`
+and the package using its exact signed filename. The URL in the manifest must use
+`<feed>/packages/<version>/<filename>`. From the distribution host, prepare a snapshot
+for one channel and target using a GitHub CLI installation and an
+`ORDONNANZ_GITHUB_RELEASE_TOKEN` issued to the Ordonnanz release reader. Supply the release
+public key that has already been pinned in the client.
+
+```bash
+cargo xtask mirror-update NEW_DIRECTORY --feed https://updates.example/feed \
+  --public-key PUBLIC_KEY --channel stable --target macos-aarch64
+```
+
+The command selects the latest stable release by default. Supply `--tag vVERSION` for a
+specific release and for Beta. Repeat `--target` to prepare several platform builds in the
+same snapshot. It reads release assets from GitHub and creates a new local directory only
+after verifying every requested manifest and package. Serve that directory from the
+configured private HTTPS distribution service for the approved users.
+
+For Android, sign the APK with the established Ordonnanz Android release key and increase
+its Android version code. Use `android-aarch64`, `android-x86_64` or `android-universal`
+when preparing the manifest. The filename and signed URL must end in `.apk`. Use the same
+target when importing the signed release from the workspace repository.
+
+## Changelog
+
+`CHANGELOG.md` follows Keep a Changelog. One line per user-visible change, written so a user
+can understand it. No dates in unreleased entries; the release entry gets the date its tag
+is created.

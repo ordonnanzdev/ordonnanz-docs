@@ -1,0 +1,9 @@
+[book]
+title = "ordonnanz"
+authors = ["The ordonnanz authors"]
+language = "en"
+src = "src"
+description = "Operator and developer guide for the ordonnanz VPN core."
+
+[output.html]
+default-theme = "navy"

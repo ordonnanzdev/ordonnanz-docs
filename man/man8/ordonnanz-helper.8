@@ -1,0 +1,59 @@
+.TH ORDONNANZ-HELPER 8 "2026-12-18" "ordonnanz 0.1.0" "System Administration"
+.SH NAME
+ordonnanz-helper \- privileged tunnel helper for ordonnanz
+.SH SYNOPSIS
+.B ordonnanz-helper
+\fIUNIX_SOCKET_PATH\fR
+[\fIALLOWED_UID\fR]
+.SH DESCRIPTION
+.B ordonnanz-helper
+is the privileged side of the ordonnanz tunnel. It creates the TUN device, installs routes
+and firewall rules, captures and forwards DNS, and tears all state down when the daemon
+disconnects, requests shutdown, or the helper exits. The helper keeps listening after a
+session shutdown so reconnects and desktop restarts do not lose the service. The helper
+parses no network payload and never sees profile credentials.
+.PP
+On Linux the first successful polkit approval for a peer UID is remembered in the
+helper-owned file
+.I /var/lib/ordonnanz-helper/authorized-uids
+(mode 0600 inside directory mode 0700). Later connections from that user skip the polkit
+prompt until an administrator removes the file and restarts the helper. Every new
+connection starts with a fresh request snapshot sequence.
+.PP
+Each request carries a versioned configuration snapshot; requests for stale snapshots are
+refused so previously installed state is never removed while a newer snapshot depends on
+it.
+.SH ARGUMENTS
+.TP
+.I UNIX_SOCKET_PATH
+Path of the owner-controlled Unix socket the helper creates and serves.
+.TP
+.I ALLOWED_UID
+On macOS, the only uid allowed to connect. On Linux authorization is enforced per peer
+with kernel credentials (\fBSO_PEERCRED\fR) and polkit when available.
+.SH FILES
+.TP
+.I /run/ordonnanz/helper.sock
+Default Linux package helper socket.
+.TP
+.I /Library/PrivilegedHelperTools/org.ordonnanz.tun-helper
+Installed macOS helper binary.
+.SH EXIT STATUS
+.TP
+.B 0
+Clean shutdown.
+.TP
+.B 2
+Missing required argument.
+.TP
+.B 4
+Unsupported platform.
+.TP
+.B 1
+Runtime or authorization failure.
+.SH SECURITY
+The helper never resolves authorization tools through \fBPATH\fR and fails closed when the
+peer cannot be authorized.
+.SH SEE ALSO
+.BR ordonnanzd (8),
+.BR ordonnanz (1)
