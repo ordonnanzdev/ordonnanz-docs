@@ -59,6 +59,50 @@ access to the network helper. An upgrade keeps the existing helper owner,
 including when Windows runs the upgrade as `SYSTEM`. Setup stops before
 replacing files if it cannot identify a desktop user.
 
+## Install on macOS
+
+1. Open **About This Mac**. Choose the Apple silicon PKG for an Apple chip
+   or the Intel PKG for an Intel processor.
+2. In the download folder, run the commands below with the downloaded filename.
+   Compare the SHA-256 digest with the published value and check that macOS
+   reports a trusted installer signature. Also follow the
+   [release signature verification instructions](release.md#signing).
+3. Open the PKG and read **Prepare your Mac**. Approve the administrator
+   prompt to set up the network helper. Open **Ordonnanz** from
+   **Applications**, then follow [the first-session guide](first-session.md).
+   Native VPN mode also needs the macOS permission prompts shown by the app.
+
+```bash
+shasum -a 256 ./package.pkg
+pkgutil --check-signature ./package.pkg
+```
+
+If verification fails or macOS cannot verify a downloaded release, stop
+before opening the installer. See
+[Apple's guidance for downloaded software](https://support.apple.com/en-us/102445).
+For a trusted unsigned build you prepared locally, use the separate
+[local setup procedure](desktop-distribution.md#local-setup-script-own-credentials-no-committed-identity).
+
+## Linux package formats
+
+Choose a package that explicitly lists your distribution family and processor.
+Run `uname -m` to check the processor. A listed format describes the packaging
+available in the project. Check the release assets for actual downloads.
+
+| Distribution | Package | Typical install command |
+| --- | --- | --- |
+| Debian and Ubuntu | DEB | `sudo apt install ./package.deb` |
+| Fedora and RHEL-family | RPM for the matching distribution | `sudo dnf install ./package.rpm` |
+| openSUSE | RPM for openSUSE | `sudo zypper install ./package.rpm` |
+| Arch Linux | pacman package | `sudo pacman -U ./package.pkg.tar.zst` |
+| Alpine Linux | Alpine APK with OpenRC services and core tools | `sudo apk add ./package.apk` after configuring the trusted package signing key |
+| NixOS | Source flake | See [packaging definitions](#packaging). |
+| OpenWrt | Router feed package | See [OpenWrt packaging](#alpine-linux). |
+
+A static archive is available as a build format for manual core installation.
+On Alpine, NixOS and OpenWrt, follow the corresponding packaging guide for the
+available components and service setup.
+
 ## From source
 
 {{#include media/build.html}}
