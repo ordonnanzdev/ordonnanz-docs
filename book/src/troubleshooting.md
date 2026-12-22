@@ -10,8 +10,17 @@ Find the first step that failed. Keep a copy of your last working settings and c
 | --- | --- | --- |
 | Import failed or the profile cannot be selected | **Profiles → Edit profile → Check** | [Profile checks](#profile-checks) |
 | A mode is missing or startup fails | **Permissions** and **Connection** | [Startup checks](#startup-checks) |
+| macOS TUN spends a long time installing routes and DNS | **Logs & events → Core & app** | [Diagnose a slow macOS TUN connection](#diagnose-a-slow-macos-tun-connection) |
+| A game is missing or has no live connections | Start the game and clear Optimizer filters | [Desktop game detection](gaming.md#desktop-game-detection) |
+| A closed app still appears in Optimizer | Check **Source → Web** for browser requests or a GeoIP estimate | [Browser detection lists](gaming.md#browser-detection-lists) |
+| An icon has a pencil or says Unofficial | Check the artwork source in **Title settings** | [Icon sources](gaming.md#icon-sources) |
 | Active, but one app fails | **Connections** during a new request | [Traffic checks](#traffic-checks) |
+| The VPN works, but **Test URL** fails | **Profiles → Details** for the selected path and failure stage | [Profile test fails while connected](#profile-test-fails-while-connected) |
+| Video stalls at startup or after seeking in TUN mode | TCP or UDP in **Connections** | [Video playback in TUN mode](#video-playback-in-tun-mode) |
+| URL / Ping passes, but a TCP or UDP transfer check reports **Unknown** | The stage named in the test result | [Transfer test timeouts](#transfer-test-timeouts) |
 | A name fails or the wrong route wins | **Routing Core → DNS** and **Network Testing → Route trace** | [Names and routes](#names-and-routes) |
+| Windows TUN is connected, but the browser reports `ERR_NAME_NOT_RESOLVED` | Compare Windows DNS with the local resolver over TCP | [Windows TUN name checks](#windows-tun-shows-connected-but-names-fail) |
+| The desktop stays on **Connecting** or **Disconnecting** | **Connection → Emergency recovery** | [Recover a stalled connection](#recover-a-stalled-connection) |
 | Apps fail after disconnecting | Manual and operating system proxy settings | [Recovery](#recovery) |
 | API health succeeds but a client cannot connect | Listener startup, account state and endpoint | [Server checks](operator-checklist.md) |
 
@@ -42,6 +51,28 @@ Check whether the network changed, the account expired or the server is unavaila
 Retry once after correcting the cause. Keep verification enabled. A successful
 proxy-only test does not establish device-wide protection.
 
+On Windows TUN, `LI-13` checks that the tunnel returns the contents of a
+1400-byte test message. Ordonnanz retries a transient TCP error once within
+the probe timeout. If the check remains inconclusive, startup stops and
+`LI-13 TCP echo` in the diagnostics export gives the recorded reason.
+
+### Diagnose a slow macOS TUN connection
+
+Open **Logs & events → Core & app** and search for `connection startup`.
+Use the entries from the affected attempt. Each line shows the time spent
+in a step and the name of the next step.
+
+| Log step | What it measures |
+| --- | --- |
+| `server` | Preparing the VPN server addresses, including hostname lookup when needed |
+| `routes` | Setting up the tunnel interface, routes, firewall rules and DNS capture |
+| `readiness` | Checking the VPN server after the helper setup |
+
+If `routes` takes the most time, collect those timing lines and the exact
+desktop build from **Diagnostics → About ordonnanz**. For a comparison across
+Macs, use the same build, profile and network. A slow `routes` step occurs
+before the server check, so increasing **TUN DNS timeout** does not speed it up.
+
 ## Traffic checks
 
 {{#include media/flows.html}}
@@ -56,6 +87,98 @@ with a working one in **Connections**.
 - **A flow appears but fails.** Check its decision and transferred bytes. For a rejected
   flow inspect policy. For a proxied flow check server availability and account limits.
   A successful TCP check does not prove that UDP works.
+
+## Slow first request or repeated TLS setup
+
+Connect a desktop TUN and open **System → Optimizer**. Choose one supported
+title and run **Test latency** twice within 20 seconds, keeping the same
+profile and network. Check the connection label before comparing totals.
+
+| What you see | How to interpret it |
+| --- | --- |
+| **New HTTPS connection** | The test opened a connection. Add **VPN setup**, **TLS** and **Response** to check the total. For 859 ms total and 208 ms setup, the remaining 651 ms includes both TLS and response time. |
+| **Reused HTTPS connection** | **Reused** means the existing TLS connection still protects the request. The response time still includes a fresh request to the service. |
+| Two new connections | Check for 20 seconds of inactivity or 30 seconds since setup. The server may have closed the socket, the exit may have changed, or another test may have used the last cached slot. Repeat once on the same network. |
+| Fast repeat test but slow gameplay | Check the live game endpoint and in-game packet loss. A service can use a different host or transport from a match. |
+| One service fails while downloads work | Review each address under [Service routes](desktop.md#service-routes). A denied header request or timeout alone cannot establish filtering. Direct tests expose your public IP to the host. |
+
+The label describes the HTTPS test socket. [Ordinary VPN reuse](desktop.md#reusing-tunnel-connections)
+works independently between the client and the VPN server. A browser can
+still need a new TLS handshake with a website.
+
+## Profile test fails while connected
+
+Select the active profile in **Profiles**, open **Test profile**, choose
+**Use current VPN**, and test a public HTTP or HTTPS address you can open in
+your browser. Open **Details** for the test result and confirm it shows
+**Current VPN**. This checks traffic through the active profile. If you select
+another profile, the current VPN first has to reach that profile's server.
+
+| What the result says | What to check |
+| --- | --- |
+| Timed out while opening a stream through the current VPN | Compare the same URL with the active profile still connected. If another profile was selected for the test, check whether the active VPN can reach that profile's server. |
+| Could not reach the profile server over direct internet | The test could not open the separate connection from the physical network. The active VPN can still be connected. Check whether the profile server is reachable from that network. |
+| TLS handshake with the profile server failed | Check the profile's server name and TLS settings. This message concerns the connection to the profile server. |
+| Establishing HTTPS to the test site, or waiting for HTTP response headers | Check the test URL and try the same address again. This stage concerns the destination website. |
+
+Use **Use direct internet** when you specifically want to check reachability
+from the physical network. The option is unavailable in macOS Native VPN and
+when the kill switch blocks direct traffic. The test stops if the active
+connection changes.
+
+## Video playback in TUN mode
+
+Play a video, jump forward and watch **Connections** as playback resumes.
+Check which flows receive data during the pause. A player can reuse an open
+connection, so a seek may produce no new row. For HTTPS video the tunnel
+cannot see the media type or the requested playback position. It estimates
+urgency from traffic patterns and available DNS hints.
+
+If playback differs between devices, compare the same quality and connection
+mode. A player may reuse an existing TCP or UDP connection after you change
+networks. Reconnect the tunnel and open a fresh stream for comparison.
+Shared addresses and cached or encrypted DNS can leave a flow without a
+reliable name. See [TUN reply priority](desktop.md#tun-reply-priority) for
+the DNS sources on each platform.
+
+1. Start with **Network jitter management** set to **Adaptive** and the
+   **Shared TCP streaming buffer** at **4 MiB**. Find both under
+   **Core → Connection limits → Advanced tunnel settings**.
+2. Repeat the same jump at the same video quality with other downloads paused.
+   If playback improves, resume the downloads and use the table below to
+   choose one change. Select **Save**, reconnect and repeat the test.
+
+| What you see | What to try |
+| --- | --- |
+| Several TCP downloads compete and playback pauses briefly | Try **8 MiB**. Busy connections can borrow more space from the shared pool during bursts. Return to **4 MiB** if the pause stays the same. |
+| Playback stalls after changing traffic priorities | Put **Playback** first in [Tunnel traffic priority](desktop.md#tunnel-traffic-priority). Try **Strong** and repeat the same jump with other transfers running. |
+| UDP carries the video, as with HTTP/3 | Keep **Adaptive** for reply priority. The TCP buffer has no effect on UDP. Check UDP transfer results for the active profile. |
+| Memory use matters more than absorbing bursts | Try **1 MiB**. **Off** disables extra TCP queue space while keeping the base queues and reply priority. |
+| Playback stalls even with other downloads paused | Lower the video quality for one test. If that helps, compare sustained transfer speed with the playback rate. Extra queue space cannot supply missing bandwidth. |
+
+The tunnel forwards ready bytes immediately. Its queues cannot replay an earlier
+part of the video. Seeking back may require another download if the player
+has discarded that part. See [how TUN prioritizes replies](desktop.md#tun-reply-priority).
+
+## Transfer test timeouts
+
+`Network test timed out` means a test stopped before it could finish. A
+successful **URL / Ping** checks the selected URL. TCP transfer tests use
+separate HTTPS endpoints, and UDP tests use a datagram endpoint. Each can
+return a different result.
+
+Open the result details in **Network → Network Testing → Connection tests** and
+read the stage shown in the message.
+
+| Stage in the result | What to check |
+| --- | --- |
+| Opening the profile connection or UDP association | Check that the selected profile is reachable. For UDP, check the profile's forwarding mode and the server's UDP support. |
+| Establishing HTTPS to the speed test site | Retry the TCP test and check whether the active profile can reach the test endpoint over HTTPS. |
+| Waiting for HTTP response headers or receiving the download body | The test passed the connection step. Rerun the affected TCP check on its own. |
+| Waiting for a matching UDP reply | One valid reply is enough to pass. If no reply arrives, check the server's UDP support and try a working UDP echo endpoint if you have one. |
+
+Use the [short transfer checks](desktop.md#connection-tests) to confirm sample
+traffic. Their rates describe the brief exchange.
 
 ## Names and routes
 
@@ -72,7 +195,51 @@ with a working one in **Connections**.
 For a reproducible example outside the running session, use the [route lab](route-lab.md).
 For DNS policy and rule-set files see [Routing and DNS](routing-and-dns.md).
 
+### Windows TUN shows connected but names fail
+
+Test a name allowed by your routing policy while TUN is connected. In PowerShell,
+compare a normal Windows DNS request with a TCP request to Ordonnanz's local
+resolver. Replace `example.com` with the affected name if needed.
+
+```powershell
+Resolve-DnsName example.com -Type A -DnsOnly
+Resolve-DnsName example.com -Type A -DnsOnly -Server 127.0.0.1 -TcpOnly
+```
+
+If only the TCP request succeeds, the local resolver can answer over TCP.
+Record both results for support so they can check whether Windows DNS is
+reaching the local UDP listener. If both fail, check **Routing Core → DNS** for
+the selected upstream and whether your policy allows the name.
+
+Keep **Strict Route** enabled if you use it. After updating the app and
+restarting its core, reconnect and repeat the normal Windows DNS request and
+the browser request.
+
 ## Recovery
+
+### Recover a stalled connection
+
+For macOS desktop TUN, **Disconnecting** can remain visible while the core
+retries a temporary cleanup failure. If the helper exited, its next start
+restores the DNS server addresses saved before capture. Wait for **Ready to
+connect** or use **Emergency recovery** if the operation remains stalled.
+
+1. On the **Connection** screen, choose **Emergency recovery**. It is available
+   during **Disconnecting** on Windows, macOS and Linux desktops.
+2. Wait while the button shows **Recovering…**. The app cancels automatic
+   reconnection for the current attempt, asks the core to stop the session and
+   restarts the core if needed when the current app session started it.
+3. If you see **Ready to connect**, check that network access and system proxy
+   settings work as expected before reconnecting.
+
+If recovery reports a busy operation, check for an operating system permission
+prompt, then try again. If it reports that a separately managed core or helper
+service is unavailable, check the service and its permissions. Restart it if
+needed, or ask your administrator on a managed device, then retry **Emergency
+recovery**. See [Cancel or recover a connection](desktop.md#cancel-or-recover-a-connection)
+for platform cleanup details.
+
+### Restore access after disconnecting
 
 Disconnect using the app. Restore the previous manual proxy setting in each app
 that you changed. Compare the system proxy and resolver with the settings you

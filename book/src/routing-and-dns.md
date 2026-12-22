@@ -146,7 +146,12 @@ If this happens repeatedly, check the tunnel helper or service before reconnecti
   permit and an `IP_BOUND_IF`/`IPV6_BOUND_IF` socket bind to the current physical default
   interface; direct DNS targets receive helper permits and local resolver sockets bind to
   that interface. The helper installs the PF drop rule ahead of routes and server permits
-  and restores routes, PF and DNS state on teardown.
+  and restores routes, PF and DNS state on teardown. DNS server addresses for enabled
+  services in the current network location are staged together in SystemConfiguration,
+  then committed and applied once. The helper saves the previous addresses before the
+  commit and recovers them when it restarts. Recovery uses service identifiers and
+  restores only addresses that still match the tunnel's DNS setting. The core retries
+  a failed or unconfirmed cleanup before admitting another tunnel.
 - **Windows** shares the same session orchestration and routed-dialer contract through the
   privileged helper service, which owns the Wintun adapter and exchanges bounded packet
   frames with the daemon over owner-ACL local named pipes. The helper installs a persistent
@@ -171,12 +176,13 @@ If this happens repeatedly, check the tunnel helper or service before reconnecti
   (`WIN-03`..`WIN-09`); TUN modes stay capability-disabled without the helper service/pipe
   configuration.
 
-The fail-closed ordering is identical on every platform: install the drop rule, apply
-routes, enable DNS capture, then install the single server permit. The Linux and macOS
+The helper installs the drop rule before directing application traffic into the tunnel.
+Startup order for the later steps depends on the platform. The Linux and macOS
 helpers keep their guard drop rule installed through teardown, while the Windows baseline
 restores its snapshotted firewall profiles on clean disconnect after routes, DNS and permits
 are removed (a crash leaves the block in place until recovery). Any helper, route or permit
-failure tears the whole session down before returning an error.
+failure starts teardown and returns an error. On macOS, an unconfirmed cleanup stays
+pending and is retried.
 
 ## Bypass lists (Routing Core)
 
@@ -202,6 +208,33 @@ For UI responsiveness, `POST /v1/routing/bypass/jobs` runs the same flow in the 
 and reports stages (profile download, per-file rule-set download with byte progress,
 validation, apply) through `GET /v1/routing/bypass/jobs/{id}`; Routing Core polls and shows
 a fixed-height progress/status area so updates do not shift the page.
+
+### Bypass Iran
+
+In **Routing Core → Bypass lists**, select **Bypass Iran** to download and apply
+the preset. The preset adds Iranian-hosted domains outside `.ir` to its
+existing Iranian IP and domain rules. This gives those domains a **Direct**
+route even when the existing country lists do not match them.
+[Iran Hosted Domains releases](https://github.com/bootmortis/iran-hosted-domains/releases)
+
+While Bypass Iran is applied, the daemon checks the latest release at startup
+and once an hour. When the published checksum changes, the daemon downloads
+and validates the list before applying it. If the check or download fails,
+the last working list stays active.
+
+To check a specific hostname, open **Network Testing → Route trace**.
+Enter the hostname and look for **Direct** in the decision.
+
+### Private destinations
+
+**Settings → Connection protection → Route private networks directly** is on by default.
+It sends private IPv4 and IPv6 destinations and local names such as `printer.local`
+and `router.home.arpa` through the built-in Direct outbound. These built-in
+`geoip:private` and `geosite:private` rules work offline.
+
+Turn the switch off, save, and reconnect to use your own rules for private destinations.
+A backup that includes connection settings can restore an explicit choice.
+Backups created before this switch was added keep your current choice.
 
 ## Outbounds and live reachability (Routing Core)
 
@@ -257,16 +290,14 @@ traffic, reads configuration files, or stops or changes other software.
 
 The response also carries `orphans` (kind `process`, `system-proxy` or `tunnel-route`;
 target; optional pid/detail/owner; status `removable`, `protected` or `manual`; and a
-plain-language reason). The daemon cleans removable leftovers automatically on a 30-second
-background sweep: an orphan proxy-core process is one whose parent exited (pid 1 or gone),
-that is not owned through a parent chain or application-bundle path by a running client
-app, and whose signature has no installed service; stale loopback system-proxy endpoints
-whose port has no listener and is not ordonnanz's configured proxy port are cleared on
-macOS and Windows (Windows clears only matching per-user WinINET manual endpoints while
-preserving PAC/auto-detect state). Every target is re-verified just before acting, orphan processes receive SIGTERM and
-SIGKILL only if they persist, anything owned by a running client is never touched, tunnel
-default routes are only reported (`protected` while a client runs, `manual` otherwise),
-and each cleanup action is logged to daemon logs and events. Importing profiles from other
+plain-language reason). Interface-scoped macOS defaults stay in the route tables and
+are excluded from conflict and orphan findings. Confirmed cleanup sends only the selected
+findings to `POST /v1/network/orphans/cleanup`. The daemon rechecks each finding while
+ordonnanz is disconnected. Unix process cleanup requests a graceful stop. Cleanup of a
+stale local system proxy on macOS and Windows requires a matching setting and a loopback
+endpoint that refuses connections. Windows preserves PAC and auto-detect settings.
+Unscoped tunnel routes stay available for manual review. The response reports each
+cleanup outcome. Importing profiles from other
 installed clients is served by `GET /v1/import/sources` and `POST /v1/import/clients`: a
 read-only SQLite profile database (sing-box-shaped outbound records) and a folder of
 per-profile JSON files are read, converted through the share-link validator with loss
@@ -275,6 +306,10 @@ reads credential values into listings or errors; `delete_source` defaults to fal
 removes standalone profile files after a successful import, never the shared database.
 
 ## DNS
+
+The desktop DNS path view shows direct and proxied lookups side by side, with the
+routing decision, resolver and network path listed for each.
+
 
 {{#include media/dns.html}}
 
@@ -309,11 +344,11 @@ live in `ordonnanz-client-core::dns_server` (`udp://` through a VLESS UDP associ
 `tls://` DNS-over-TLS and `https://` DNS-over-HTTPS through VLESS TCP streams). FakeIP
 currently allocates IPv4 only; AAAA queries go through rules.
 
-### Encrypted DNS for TCP-only profiles
+### Encrypted DNS and UDP capability
 
-VLESS profiles using `flow = "xtls-rprx-vision"` carry only TCP streams; a VLESS UDP
-association is refused for them, so plain `udp://` DNS cannot resolve names. The daemon
-handles this automatically:
+A VLESS Vision profile can carry plain `udp://` DNS over XUDP when its server supports
+it. DoH and DoT remain the automatic choices for Vision profiles without explicit
+DNS settings. Profiles with UDP disabled use encrypted remote DNS.
 
 - Resolver addresses accept `udp://host[:port]`, `tls://host[:port]` (DoT, default 853)
   and `https://host[:port]/path` (DoH, default 443 and `/dns-query`). DoT and DoH are
@@ -333,15 +368,35 @@ handles this automatically:
   lists the recommended public resolvers and shows which DoH/DoT endpoints answer.
 - Users can choose separate **Remote DNS** (proxied names) and **Local DNS** (direct names)
   resolvers, saved in daemon state as `dns_preferences`:
-  - Remote presets are `auto` plus Cloudflare, Quad9 and Google over DoH, DoT or plain UDP.
-    An explicit preset replaces automatic public resolvers and becomes the final tunneled
-    resolver (`remote-selected`); `auto` keeps the profile-derived pipeline. Plain UDP
-    remote presets are refused while the active outbound cannot carry UDP (for example
-    VLESS Vision).
-  - Local presets are `system` (DNS captured from the host before the tunnel) plus
-    Cloudflare, Quad9 and Google over plain UDP. The direct slot is always materialized as
-    the reserved `local` server with a `direct` detour so direct-routed names never leak
-    into the tunnel.
+  - **Global DNS** lists public resolvers under **Remote DNS**, including IPv6 addresses
+    where known. Choose DoH or DoT on a TCP-only profile. An explicit selection sets
+    the final tunneled resolver. Profile DNS rules still apply.
+  - **Local DNS** keeps System DNS and the existing plain UDP choices. Apply **Bypass
+    Iran** to show the separate **Iran DNS** group. Some addresses in that group are
+    specific to an ISP or network. A manually selected address stays saved until changed.
+  - In helper-based desktop TUN mode, select **Automatic** for each path you want to measure.
+    Local Automatic gives priority to the country of the applied bypass preset
+    (Iran, China or Russia). It tries responding resolvers for that country first
+    and can fall back to System DNS or public direct resolvers. Without an applied
+    country bypass, a short HTTPS connection to Cloudflare on the physical
+    interface estimates the country. Only the country code is kept. If the lookup
+    fails or the kill switch is enabled, the app uses the general candidates.
+  - Remote Automatic compares public DoH and DoT resolvers through the VPN
+    session's primary outbound. Profile DNS rules still select their configured
+    resolver. Other names can use the configured final resolver while the checks
+    run or whenever none of the measured resolvers answers successfully.
+  - Measurements begin after the TUN connects and repeat on the current session.
+    The app sends DNS queries for a fixed test hostname and compares response
+    times within each group of eligible resolvers. Failed resolvers fall behind
+    working ones on the same path.
+    Use **Refresh status** in **Active DNS pipeline** to read the current
+    selection. Use **Test sites** to check the resolver that served each name.
+
+  [Country lookup](https://developers.cloudflare.com/privacy-proxy/get-started/) ·
+  [DNS.WATCH addresses](https://dns.watch/) ·
+  [FDN addresses](https://ipv4.www.fdn.fr/actions/dns/) ·
+  [AliDNS addresses](https://www.alibabacloud.com/help/en/dns/free-service-disclaimer)
+
 - `GET /v1/dns` reports the selected preferences, selectable resolver options with
   availability notes, effective local/remote server tags, every server's `local` or
   `tunnel` path, and DNS rules. `POST /v1/dns/preferences` validates and persists
@@ -587,7 +642,16 @@ The directory holds one file per tag:
 | `geoip.<tag>.txt` | One CIDR per line, IPv4 or IPv6 |
 | `<tag>.txt` | Treated as a domain list |
 
-A `regexp:` or `include:` entry is refused with the file and line rather than skipped, and a
-tag the catalog does not have fails with the rule index and the tag. Binary formats
-(`.srs`, Xray `.dat`, the signed native `.ordr` container) are the next importers; the text
-catalog is the format every published list can be converted to first.
+The text loader reports unsupported `regexp:` and `include:` entries with the file
+and line. A missing tag produces an error with the rule index and tag.
+
+In Routing Core, choose the full `geosite-` or `geoip-` name from the suggestions.
+**Apply** fetches missing standard lists. The daemon stores downloaded files in
+its rule-set cache and reads them again when loading the profile. Private network
+and local domain sets are built in.
+
+The binary SRS loader supports exact domains, suffixes, keywords, domain regular
+expressions and IP ranges. It compiles expressions during import and rejects
+invalid or oversized pattern sets. An expression-only list needs a hostname
+to match. Check a matching hostname and an unrelated one in **Route trace**.
+For GeoIP, test an address inside the range and another outside it.

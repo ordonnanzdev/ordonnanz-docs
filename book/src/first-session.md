@@ -2,9 +2,15 @@
 
 Start here if you have the desktop app and want to know which traffic will use it. You can follow the first two steps without changing your network.
 
-If the first-run wizard opens, check the local service and available modes. You can
-skip it and return through **Settings → Onboarding → Run onboarding again**.
-Completing the wizard leaves connection verification for the next steps.
+On the welcome screen, read the mode shown before choosing **Use**. Setup keeps
+your current mode if available. Otherwise it suggests an available option.
+**TUN only** covers the computer. **Local proxy only** covers just the apps you
+configure to use it. Choose **Review options** to inspect service readiness and
+select a different mode.
+
+Setup rechecks the mode before saving and leaves your profiles in place. If
+options changed, refresh setup. You still choose a profile and press **Connect**
+yourself. Skip setup any time and return through **Settings → Onboarding**.
 
 ## Watch a desktop session
 

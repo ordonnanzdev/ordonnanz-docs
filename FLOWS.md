@@ -241,9 +241,10 @@ app -> TUN device (helper-owned) -> platform flow loop/netstack
 | --- | --- | --- |
 | TUN TCP | Flow loop terminates TCP via `smoltcp` netstack per flow; forwards through routed dialer; half-close and splice handled; bounded flow table | `crates/ordonnanz-client-core/src/{netstack,flows,splice,tun}.rs`; `apps/ordonnanz-daemon/src/tun_routing.rs` |
 | TUN UDP | Bounded IPv4/IPv6 UDP relay/NAT with datagram framing through VLESS association | `crates/ordonnanz-client-core/src/{datagrams,nat}.rs`, ADR-0018 |
-| Local proxy | HTTP CONNECT + SOCKS5 mixed listener; each TCP target enters same route decision and ledger; connections capped (`connection.max_connections`, bounded 4 KiB copy buffers) | `apps/ordonnanz-daemon/src/local_proxy.rs`, `ui/desktop` Core connection limits |
+| Local proxy | HTTP CONNECT + SOCKS5 mixed listener; each TCP target enters same route decision and ledger; admission and adaptive buffers share a byte budget derived from `connection.max_connections` | `apps/ordonnanz-daemon/src/local_proxy.rs`, `ui/desktop` Core connection limits |
 | Direct | Physical-path dial with platform direct egress/binding/permit; never loops into TUN | `DirectEgress` implementations, helper permits |
 | Proxy | Compose VLESS outbound with selected transport/TLS/REALITY; ping/pin server; follow selected outbound tag | `crates/ordonnanz-client-core/src/outbound.rs`, protocol/transport crates |
+| XHTTP reuse | After route selection, eligible TLS stream-one flows can share HTTP/2. Each target has its own stream. Busy or closed transports can be skipped. | [Connection reuse](book/src/architecture.md#connection-reuse) |
 | Reject | Connection refused/closed without dialing; recorded as zero-byte blocked flow (not active) | `route`, `local_proxy`, `FlowLedger` |
 | DNS | `LocalResolver` parses queries; shared `ordonnanz-dns` pipeline chooses local vs remote/tunnel resolver from split policy; same-path fallback only; explicit rules/detour honored | `crates/ordonnanz-client-core/src/dns_server.rs`, `crates/ordonnanz-dns/`, [Routing and DNS](book/src/routing-and-dns.md) |
 | Leak protection | Drop rule first; only loopback, tunnel, resolver/transport marks and explicit server permit escape; DNS capture on 53/853; IPv6 policy; physical-interface binding for direct/bypass | helper/IPC/platform modules, ADR-0008/0023/0024 |
@@ -355,7 +356,7 @@ sidebar/rail navigation:
 | Connection | Connection (`#/connection`), Profiles (`#/profiles`) |
 | Traffic | Connections (`#/connections`) |
 | Network | Routing Core (`#/routing`, DNS at `#/routing?tab=dns`), Routing System (`#/routing-system`), Network Testing (`#/network-testing`) |
-| System | Core (`#/core`), Logs & events (`#/logs`), Monitoring (`#/monitoring`), Settings (`#/settings`), Permissions (`#/onboarding`), Diagnostics (`#/diagnostics`) |
+| System | Core (`#/core`), Logs & events (`#/logs`), Monitoring (`#/monitoring`), Optimizer (`#/gaming`), Settings (`#/settings`), Permissions (`#/onboarding`), Diagnostics (`#/diagnostics`) |
 
 Legacy `#profile-editor` and `#subscriptions` hashes resolve to Profiles.
 `#testing` opens **Connection tests** and `#route-tester` opens **Route trace** in
@@ -364,6 +365,10 @@ screen/source/modal/API table is in [UI-MAP.md](UI-MAP.md).
 
 Common cross-screen flows:
 
+- **Compare a service** — Connect TUN → System → Optimizer → Service routes →
+  select the address by its service label → **Compare with direct**.
+  Comparison reveals the public IP to that host. Only **Use direct** changes
+  the route. [Review scope and removal](book/src/desktop.md#service-routes).
 - **Connect → investigate:** Connection (`/v1/up`) → status active → Connections
   (`/v1/connections`, `/v1/traffic`) → Logs & events (`/v1/logs`,
   `/v1/routing/logs`, `/v1/events`) → Network Testing → Route trace (`/v1/routes/trace`) →
@@ -371,6 +376,10 @@ Common cross-screen flows:
 - **Edit profile:** Profiles → Edit profile modal → Normal/Advanced JSON modes
   → Check/Format/Save → Export share link/QR or import share link; unsaved
   changes prompt on close; clicking outside the dialog backdrop closes it.
+- **Review recommendations** in Connections using recent two-way Direct traffic.
+  In Routing Core, expand a preset → select rules → **Add to draft** →
+  **Validate route** → **Apply**. The daemon fetches missing standard lists
+  during application. Check the decision on a new flow in Connections.
 - **Configure routing:** Routing Core → select a preview node or open a table
   action → edit the rule, outbound, group or fallback in its dialog → validate
   and apply the draft. The DNS tab saves separate remote and local resolver

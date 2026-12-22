@@ -559,7 +559,7 @@ IPv4/IPv6 five-tuple with idle expiry and checksummed replies; unsupported UDP s
 fail-closed. With a profile it also binds a loopback DNS resolver (UDP/TCP) fed by the shared
 route-aware split DNS pipeline: proxied names resolve through the remote resolver inside the
 VLESS tunnel (UDP association for UDP-capable outbounds, or DoH/DoT over VLESS TCP for
-TCP-only profiles such as Vision), while direct-routed names use the system resolver captured
+TCP-only profiles), while direct-routed names use the system resolver captured
 before tunnel changes or a chosen local UDP resolver bound to the physical interface with
 `SO_BINDTODEVICE` and a helper direct permit. The helper redirects captured 53/853 traffic to
 the split listener with nftables DNAT (without a profile capture stays drop-only). An
@@ -574,9 +574,8 @@ the helper for a per-destination nftables permit and priority-90 `lookup main` p
 and bind the direct socket to the physical default-route interface with `SO_BINDTODEVICE`,
 reject rules fail closed, domain rules match recently resolved answer IPs through the bounded
 domain cache, and applying/bypassing routing rules hot-swaps the live runtime. Raw-TCP VLESS profiles
-using `flow = xtls-rprx-vision` carry Vision-framed payloads; Vision with XHTTP and Vision
-on UDP associations are refused, and unsupported transports, flows, plain TLS and non-VLESS
-outbounds fail before the helper touches the machine.
+using `flow = xtls-rprx-vision` carry Vision-framed payloads and use XUDP for UDP
+associations. The server must support that mode. Vision requires the raw TCP transport.
 
 `--server` may be omitted when the profile supplies the endpoint; when both are given they
 must resolve to the same socket address. Without a profile the daemon stays in probe-only
@@ -587,7 +586,9 @@ profile, LI-12 reads back effective proxy configuration (environment proxy varia
 configured; LI-11 carries the STUN binding request inside a VLESS UDP association over the
 configured XHTTP/TLS stream and compares the observed exit address with the resolved
 single-hop server endpoint. LI-13 drives a 1400-byte canary through the TUN/netstack/VLESS
-path; LI-4 queries the captured local resolver (whose upstream is tunneled) for the DNS
+path and verifies that the reply contains the full payload with the same bytes. The echo
+server can keep its TCP connection open after sending the reply. LI-4 queries the captured
+local resolver (whose upstream is tunneled) for the DNS
 identity probe. A missing or failed probe stays inconclusive, never pass, so a profile run
 exits 3 unless every invariant has evidence. A REALITY+XHTTP profile can complete with exit
 0 and report "connected; every leak invariant passed" when all probes pass and teardown
@@ -689,6 +690,7 @@ and the CLI maps `exit` straight to its process status (69 daemon unavailable, 7
 | GET | `/v1/profiles/{name}/export?format=link\|config` | export a profile as share link or config text |
 | GET | `/v1/routes/resolve?target=&network=&port=` | matched rule, outbound, stage and generation |
 | GET | `/v1/network/map` | live OS interfaces, routes, DNS and system proxy map plus detected third-party VPN/proxy software, conflict warnings and orphan leftovers |
+| POST | `/v1/network/orphans/cleanup` | recheck and clean the exact orphan findings selected by the user |
 | GET | `/v1/import/sources` | detected importable VPN/proxy client data sources with per-profile importable/skipped detail |
 | POST | `/v1/import/clients` | `{source_id, profile_ids?, delete_source?}` import profiles from a detected client source; opt-in source-file deletion for standalone profile files only |
 | GET | `/v1/routing/bypass/catalog` | built-in bypass presets and accepted input formats |
@@ -729,7 +731,10 @@ those values (including empty values) instead of preserving local ones. Plain ba
 secrets are readable by anyone with the file; encrypt them with a passphrase or keep them
 private.
 Backup section selection validates known keys (unknown keys fail with `EINVAL`); omitted
-sections keep their current values on restore. Encrypted backups use schema version 2,
+sections keep their current values on restore. The `connection.private_direct`
+setting defaults to enabled. A connection settings backup can restore an explicit
+true or false value. If that field is absent, restore keeps the current choice.
+Encrypted backups use schema version 2,
 ChaCha20-Poly1305 authenticated encryption, PBKDF2-HMAC-SHA256 with 120000 iterations, a
 random 16-byte salt and 12-byte nonce; passphrases require at least 8 characters, are never
 stored or logged, and wrong passphrases or tampered ciphertext fail closed with a generic
@@ -801,7 +806,7 @@ guess when a socket is missing, hidden, permission-denied or belongs to the daem
 or desktop host. `/v1/connections` includes bounded per-app session usage; a slow lookup
 never blocks flow admission and already-metered bytes move to the resolved app exactly once.
 The desktop Connections screen presents that snapshot with scope labels for live active
-counts and rates, session-scoped counts/bytes and lifetime totals, outcome summary cards,
+counts and rates, session-scoped counts/bytes and lifetime totals, an outcome summary table,
 a bounded per-app usage table, active flows and bounded recent closed/blocked flows with
 attribution state, ingress, endpoints, domain, decision/outbound, rule/stage, byte counters,
 age and close reason; older daemon payloads without the additive fields show explicit
@@ -840,13 +845,22 @@ through submission of the profile stream request (TCP ping, not ICMP),
 through 399 pass. Redirects are not followed. The separate `ping` job measures
 stream setup only.
 
-TCP download/upload tests transfer bounded data
-(4 MiB down / 2 MiB up by default) to HTTP speed endpoints and report measured bit rates;
-an optional `url` overrides the endpoint. UDP download/upload tests use a built-in
-padded STUN round-trip through the VLESS UDP association to `stun.l.google.com:19302` by
-default, or echo traffic to a custom `udp://host:port` endpoint when supplied. DNS tests
-resolve through the active profile's DNS pipeline and fall back to a tunneled public
-resolver (`1.1.1.1:53`) when no resolver rule/final is configured. STUN egress uses the VLESS UDP association when a profile is active.
+The `tcp_download` and `tcp_upload` jobs each send one request through the profile
+and measure up to 4 KiB. A 2xx response must carry the download sample or
+acknowledge the upload. The defaults use HTTPS. For an API request, supply an
+HTTP or HTTPS `url` to choose another endpoint.
+
+The `udp_download` and `udp_upload` jobs each send three probes and pass on the
+first matching reply. The default sends padded STUN requests through the
+profile's UDP association to `stun.l.google.com:19302`. A custom
+`udp://host:port` endpoint must echo the payload. The reply window is two
+seconds after sending the probes, within the overall job timeout. A test with
+no matching reply reports **Unknown**. The displayed rates describe the short
+TCP transfer or UDP round-trip sample.
+
+DNS tests resolve through the active profile's DNS pipeline and fall back to a
+tunneled public resolver (`1.1.1.1:53`) when no resolver rule or final resolver is
+configured.
 
 Subscription URLs are stored only in the owner-only daemon state and are never returned,
 logged or included in errors. Private/loopback destinations are rejected unless
@@ -869,10 +883,11 @@ CLI clients: `ordonnanz status`, `up`, `down`, `apply`, `profile list`, `route t
 When `serve` is given `--helper-socket`, `POST /v1/up` runs the Linux helper/TUN/resolver/
 probe lifecycle: the runtime is reported `active` only after every leak invariant passes,
 and any failure tears the machine down and returns `ETUNNEL` with the state left
-`error` and a redacted reason. When probe flags are omitted, `serve` uses the documented
-defaults (DNS `1.1.1.1:53`, STUN `192.0.2.20:19302`, TCP echo canary
-`192.0.2.30:4242`, canary domain `example.com`, 15-second probe timeout) so LI-4, LI-11
-and LI-13 have probe evidence; explicit flags still override them.
+`error` and a redacted reason. When probe flags are omitted, `serve` uses its built-in DNS, STUN and
+TCP echo destinations, canary domain and 15-second timeout. Explicit flags can override
+these settings. The probes check DNS, observed egress and TCP reachability for the
+session. Network operators can still identify or block tunnel traffic after these
+checks pass.
 
 On macOS with a signed Network Extension, `serve --ne-socket PATH` binds an owner-only
 IPC socket (refusing to replace regular files or another live server) and serves one

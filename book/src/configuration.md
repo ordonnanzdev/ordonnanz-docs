@@ -116,9 +116,29 @@ and transport) and writes a profile with one outbound and `route.final` pointing
 Without `--output` it writes `$XDG_CONFIG_HOME/ordonnanz/profiles/<tag>.ordn` with mode
 0600; export (`export_share_link`) covers the same five outbound kinds. Parameters that
 are not applied are named in the loss report with a pointer such as `?extra` or `?alpn`:
-certificate-validation flags are reported `lossy` and never applied, `extra` duplicating
-`x_padding_bytes` and unknown parameters are `ignored`, and the Vision `flow` is stored
-but marked `approximated` until the runtime applies it.
+certificate-validation flags are reported `lossy` and never applied, and `extra` duplicating
+`x_padding_bytes` and unknown parameters are `ignored`.
+
+VLESS profiles accept `packet_encoding` in JSONC and `packetEncoding` in share links.
+In the desktop profile editor, this setting is **UDP forwarding**.
+
+| Desktop choice | JSONC value | Share-link value | When to use it |
+| --- | --- | --- | --- |
+| **Automatic** | Omit the field | Omit the parameter | Vision uses XUDP. Other VLESS profiles use ordinary UDP framing. |
+| **XUDP** | `xudp` | `xudp` | The provider confirms that the server supports XUDP. |
+| **Ordinary VLESS UDP** | `length-prefixed` | `none` | The server expects the original VLESS UDP association and the profile has no Vision flow. |
+| **Disabled** | `disabled` | `disabled` | The profile should carry TCP only. |
+
+Vision requires a raw TCP connection to the server. With `xtls-rprx-vision`,
+the profile can relay UDP on supported destination ports. Choose
+`xtls-rprx-vision-udp443` only if you need UDP on destination port 443, for
+example for QUIC, and the server allows it. Share links that request
+`packetaddr` are rejected with an unsupported-encoding error.
+
+For VLESS TLS, **Random browser** (`fp=random` in a share link) selects one
+supported browser fingerprint and reuses it until the core restarts. The
+`randomized` value is currently unsupported. Server authentication applies to
+both fixed and randomly selected browser fingerprints.
 
 ## Unknown fields
 

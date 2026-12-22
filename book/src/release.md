@@ -50,9 +50,16 @@ and runs the release dry run against the populated build tree before uploading.
 
 | Host | x64 and ARM64 output per architecture |
 | --- | --- |
-| Windows | NSIS setup EXE |
+| Windows | Dedicated Live Update NSIS setup EXE, requires an installed web runtime |
 | macOS | PKG with locally signed app |
 | Ubuntu | DEB and RPM |
+
+The Windows job tests replacement and rollback with synthetic files, builds
+`packaging/windows/installer.nsi` and checks for the embedded live swap script.
+Before approving a signed release, perform a connected upgrade with a real TUN on
+each target. Keep a TCP stream and UDP association open, verify DNS and new traffic
+on both workers, and check cancellation and failed promotion. A loopback worker
+test alone cannot verify the native installer or tunnel.
 
 Download the final `ordonnanz-v<version>-<commit>-unsigned` Actions artifact
 within seven days. It appears only after all six jobs pass. It contains eight
@@ -68,6 +75,25 @@ requires native install, upgrade and rollback testing, independent reproducibili
 checks, security review and the release checklist. Apply platform signing and
 notarization where required, then regenerate digests and sign the final bytes
 before preparing a separately approved draft.
+
+## Local desktop upgrade verification
+
+On 2026-12-22, fresh ARM64 builds of version `0.1.0` were installed over
+existing desktop installations. The version number stayed the same.
+
+| System | Verified after installation | Verification still pending |
+| --- | --- | --- |
+| macOS on Apple silicon | The installed app passed strict code-signature verification. The desktop and daemon started, and the previously active VPN profile reconnected. The helper file matched the package. | Restart of the privileged helper service. |
+| Windows 11 ARM64 in Parallels | The installed files matched the inspected setup package. The Wintun Authenticode signature was valid, the helper service was running, and the desktop window and daemon started. A subsequent upgrade run as `SYSTEM` kept the helper assigned to the desktop user, and the previously active VPN profile reconnected. | — |
+
+`npm --prefix ui/desktop test` passed all 265 tests.
+`ordonnanz-desktop --smoke` passed on both installed builds. This headless
+check verifies basic startup. The desktop launch and VPN checks above were
+performed separately.
+
+The macOS app was ad-hoc signed for local installation. Public release
+qualification still requires platform signing, notarization where applicable,
+and install, upgrade and rollback coverage on the target platforms.
 
 ## Before a release
 

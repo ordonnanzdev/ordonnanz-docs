@@ -6,6 +6,8 @@ the capability manifest (`apps/ordonnanz-desktop/capabilities/default.json`) gra
 `core:default` and no shell, filesystem, HTTP or process permissions. The window stays
 hidden until setup shows it and uses a strict self-only CSP.
 
+The **alpha** badge beside the app name in the sidebar marks an early version of the desktop client.
+
 The silent demos show the macOS desktop with simulated service responses.
 The orange ring marks each action. Other platforms show their own controls.
 
@@ -54,6 +56,27 @@ on disk. They do not measure the memory currently used by the process.
 For a timeout, record the time and open **Logs & events**. Check the surrounding
 messages before attributing the failure to DNS or to the server.
 
+In **Core & app**, search for `connection startup` to see how long each core
+startup step took. On macOS, the message **Installing tunnel routes, firewall
+rules and DNS capture** corresponds to `routes` in the logs. It includes
+creating the tunnel interface, installing the network rules and setting up DNS.
+The following `readiness` step measures the VPN server check. Timing starts
+when the core begins the attempt, after any desktop permission prompt. See
+[Diagnose a slow macOS TUN connection](troubleshooting.md#diagnose-a-slow-macos-tun-connection)
+for how to compare the stages.
+
+The **About ordonnanz** panel in **Diagnostics** shows the build of the open
+desktop window beside its version. Use this to distinguish test packages that
+share the same version number.
+
+Select **Export diagnostics report** from **Diagnostics** or **Logs & Events**.
+Choose **Core & app**, **Routing**, **Events**, and **Connection and network
+details** as needed. **Preview report** shows the exact JSON, including any
+unavailable sources. It may contain profile names, domains, IP addresses, and
+resolver and route information. Inspect the preview before selecting **Save
+report** to create the file in Downloads. The app saves the file locally.
+
+
 ## Typed desktop-to-daemon bridge (UI-04)
 
 `apps/ordonnanz-desktop/src/bridge.rs` exposes one typed `DesktopBridge` plus Tauri commands
@@ -61,7 +84,7 @@ messages before attributing the failure to DNS or to the server.
 `daemon_profiles`, `daemon_resolve_route`, `daemon_dns_status`, `daemon_dns_flush`,
 `daemon_probe`, `daemon_logs`, `daemon_events`) over `DaemonClient`/Unix socket. The Core
 page uses separate native commands (`core_install_status`, `core_install_core`,
-`core_configure_path`) implemented in `apps/ordonnanz-desktop/src/core_install.rs`.
+`core_uninstall_core`, `core_configure_path`) implemented in `apps/ordonnanz-desktop/src/core_install.rs`.
 Calls run
 off the UI thread with a bounded timeout and optional cancellation flag; failures use one
 structured `BridgeError` (stable `code`, message, optional hint, CLI `exit`, transport `kind`)
@@ -131,11 +154,10 @@ safely, and launches carrying an `ordonnanz://` deep link keep the normal startu
 The Tauri host also supervises the core daemon (`apps/ordonnanz-desktop/src/core.rs`):
 on launch it attaches to a running `ordonnanzd` or starts the bundled `ordonnanzd serve`
 next to the desktop executable with `--socket <control socket>` and waits for the socket
-to answer. It starts the daemon with the leak-probe targets used by the connection gate
-(`--probe-dns 1.1.1.1:53`, STUN `192.0.2.20:19302`, TCP echo canary
-`192.0.2.30:4242`, `--canary-domain example.com`, 15-second probe timeout).
-The Linux and Windows helper paths require the full probe set. The macOS helper
-uses the startup checks described below. The host starts the daemon with a watched stdin pipe (`--watch-stdin`): if the
+to answer. The daemon runs the connection gate with configured probe
+destinations and a 15-second probe timeout. The Linux and Windows helper paths require
+the full probe set. The macOS helper uses the startup checks described below.
+The host starts the daemon with a watched stdin pipe (`--watch-stdin`): if the
 host exits unexpectedly or is killed, the pipe closes and the daemon runs its normal
 teardown (forces an active session down, restores the system proxy, removes the control
 socket) and exits instead of remaining orphaned. When
@@ -151,6 +173,11 @@ automatically** (`window.auto_reconnect`, default on) and explains both in plain
 running in background is enabled, quitting the desktop app leaves the app-managed core (and
 an active tunnel) running so reopening the app attaches to the same process and reads live
 status, traffic, logs, profiles, routing config and settings from it. When it is disabled,
+the quit tip offers to enable it before exiting. It also points to **Core → Install & PATH**
+if the desktop-managed tools need to be installed or added to your shell. **Don’t show again**
+remembers the dismissal. Closing a window that is set to hide to the tray keeps the app open.
+
+With the background option off,
 quitting the app runs a safe close: if a profile was active or starting it is recorded in a
 mode-`0600` `core.reconnect.json` beside the control socket, the host forces
 `POST /v1/down` (which restores the macOS system-proxy snapshot and closes the mixed
@@ -198,25 +225,28 @@ Platform-specific panels, modes, copy and tips are gated by
 
 The Windows **Permissions** page includes a Windows-only **Windows helper service** card
 whose native host command reads the installed/stopped/missing service state and installs or
-starts it through Windows' own UAC elevation prompt (`ShellExecuteExW` with `runas`), hiding
-the helper/PowerShell console windows; no terminal or command window is opened from the
-desktop app. The desktop-spawned daemon and all of its Windows PowerShell/SERVICE child
-processes use `CREATE_NO_WINDOW`, so opening the app does not flash a `cmd` window.
+starts it through Windows' own UAC elevation prompt (`ShellExecuteExW` with `runas`).
+Background commands, including PowerShell probes and the version checks after a live
+update, run without opening a console window. Windows still displays requests for
+administrator approval. Review those prompts before continuing.
 `TUN only` already provides full-device VPN capture on Windows through the helper-owned
 Wintun adapter; a separate Native Windows VPN profile in Windows Settings requires the
 signed MSIX VPN plug-in package and is not offered until that package is available.
 
-Desktop onboarding is a step-by-step dialog shown automatically on first launch until the
-user finishes or skips it: **Welcome**, **Check this computer** (live local-service and
-capability readiness with exact supported/unavailable states and platform-specific helper/
-TUN/system-proxy/native-profile explanations), **Connection mode** (supported modes enabled,
-unsupported ones disabled with the exact capability reason, saving a supported fallback when
-needed), and **Ready to connect** (saved mode, valid-profile count and links to Profiles,
-Connection or Permissions). **Skip onboarding** is available on every step; closing the
-dialog is treated as a skip and never blocks the app. **Settings → Onboarding** shows the
-stored completed/skipped/pending state and offers **Run onboarding again** and **Skip
-onboarding**, and the Permissions page has a **Start guided onboarding** button. Onboarding
-state is desktop-local storage; it does not send data or fabricate daemon readiness.
+On first launch, **Welcome** shows the current mode if supported, or suggests
+one available on this computer. Check which apps it covers. Choose **Use**
+to recheck and save that mode and go straight to **Ready to connect**.
+You still choose a profile and connect yourself.
+
+Choose **Review options** to go through **Check this computer** and
+**Connection mode**. These pages show local service checks and explain
+unavailable options. **Ready to connect** summarizes the mode and valid
+profiles and provides links to Profiles, Connection and Permissions.
+
+Closing the dialog or choosing **Skip onboarding** leaves the app available.
+The desktop remembers the outcome locally. Return through **Settings →
+Onboarding → Run onboarding again** or **Start guided onboarding** on
+Permissions.
 
 ## Keyboard shortcuts and the Shortcuts page
 
@@ -232,21 +262,24 @@ import, export, clear) and focused controls (search, filters, selectors, text fi
 Page actions use ids of the form `page.<screen>.<key>` and target elements marked with
 `data-shortcut="<target>"`; because they are scoped to the active screen, the same key can
 safely mean different things on different pages. `shortcutEffects.ts` applies the target
-effect: `click` activates a button or tab, `focus` focuses and reveals a field, and
-`section` scrolls to and highlights a panel heading. Disabled or `aria-disabled` targets are
-skipped, and when a modal dialog is open only targets inside that dialog are allowed so page
-shortcuts never mutate the background.
+effect. Button and tab shortcuts move focus to the control before activating it.
+Field shortcuts focus and reveal a field. Section shortcuts scroll to a panel and highlight
+it while it has keyboard focus. Page shortcuts skip hidden and disabled controls.
+When dialogs are stacked, only controls in the frontmost dialog respond.
 
-`desktop.element-hints` (default `F2`) covers every remaining interactive control on the
-current page: it labels each visible button, tab, switch, link, input, select, textarea and
-focusable element with a temporary single-key hint (up to the unique hint-key pool) and
-exposes the hint through `aria-keyshortcuts`. Pressing the shown key clicks a button or
-focuses a field; Escape, a click, scroll or resize cancels the mode. This means every page,
-section, field and action is reachable from the keyboard even when it has no dedicated page
-shortcut, and the hint keys never collide because they are assigned only while the mode is
-active. `App.tsx` listens for `keydown` globally, checks desktop actions before the active
-page's actions, keeps `F1` help available, blocks background actions while another modal is
-open, and skips shortcuts while typing in an input, textarea, select, editable region or a
+On **Connection**, press **1** for connection status, **2** for **Test**, or **3** for
+**Traffic**. Open or close the extra tests with **Advanced · Connection tests** in the Test panel.
+When a tab has focus, use the left and right arrows to switch tabs or **Home** and **End**
+to jump to the first or last tab. This also applies to the Profile and Routing Core editors.
+
+`desktop.element-hints` (default `F2`) assigns temporary single-key hints to controls
+in view, up to the number of available hint keys. It exposes these hints through
+`aria-keyshortcuts`. Pressing the shown key clicks a button or
+focuses a field. Escape, a click, scroll or resize cancels the mode and restores the
+regular shortcut labels for assistive technology. Scroll to other controls and press
+**F2** again to show their hints. `App.tsx` listens for `keydown` globally, checks desktop
+actions before the active page's actions, keeps `F1` help available, blocks background actions
+while another modal is open, and skips shortcuts while typing in an input, textarea, select, editable region or a
 shortcut recorder. It also synchronizes `aria-keyshortcuts` on every `[data-shortcut]`
 element, and `AppShell.tsx` adds `aria-keyshortcuts` to sidebar navigation and the header
 **Shortcuts** button. Use that button to browse the current page's shortcuts and search by
@@ -303,7 +336,13 @@ and Linux list zsh and bash profile targets with configured state and an **Add t
 button that writes an idempotent marked `export PATH=...` block to `.zshrc` or
 `.bash_profile`/`.bashrc` (preserving the rest of the file and its permissions); Windows
 shows one Windows user environment target that updates the `HKCU\Environment` `Path`
-registry value without expanding existing `%VAR%` references. The remaining tabs contain
+registry value without expanding existing `%VAR%` references. **Remove from PATH** deletes only the selected shell's Ordonnanz
+block or the exact Windows user PATH entry. Terminal commands remain installed.
+If the shell profile has its own entry, edit that line in the profile. **Uninstall core** removes the per-user
+commands, manual pages and guide after confirmation. It also removes the marked shell
+profile blocks on macOS and Linux or the exact Ordonnanz user PATH entry on Windows.
+Your configuration, profiles, desktop app and system helper remain available. Reopen
+your terminal afterward to pick up the PATH change. The remaining tabs contain
 the moved daemon settings: **Connection** (capsule mode selector with capability gating and
 native setup tip, local proxy port, MTU, IPv6 policy, allow LAN, insecure TLS),
 **Connection limits**, **Testing defaults**, **Subscriptions** (including secret HWID/custom
@@ -347,6 +386,7 @@ close the dialog. The layout applies across groups and is included when **Appear
 is selected in a settings backup.
 
 Open a row's **⋯** menu to edit, test, export, move or delete an eligible profile.
+Click the same **⋯** or **Add** button again to close its menu.
 Local profiles can move between local groups. For a subscription profile, choose
 **Copy to local group** and give the copy a unique name. To import selected
 profiles from another installed client, use **Import from other VPN apps**.
@@ -355,13 +395,74 @@ Use **Test profile** on a row or **Test profiles** for the selected group. Enter
 your own HTTP or HTTPS test address for URL and ping. **Test all** also runs TCP
 and UDP checks and a DNS query. Leave the DNS override blank to use the profile's
 DNS settings, or enter a UDP resolver such as `udp://1.1.1.1:53`. Each test uses
-the selected profile without switching your running connection. The **Test
-result** column shows each profile's latest result from the current screen.
-Hover over a shortened result or focus it with Tab to read the full text.
+the selected profile without switching your running connection. When the VPN is
+connected, choose how to reach the profile server. The URL and ping action on
+**Connection** also asks for the network path while connected. **Use direct internet**
+opens a separate session to the selected profile server through the physical network.
+**Use current VPN** tests traffic through the active connection when you select its
+profile. For any other profile, this option reaches that profile's server through the
+active VPN first. The kill switch and connection modes can restrict direct access.
+Tests use the selected path without falling back. If the connection changes, the
+remaining checks stop. The result names the path you selected and reports when
+that path could not reach the server.
+macOS Native VPN uses one prepared exit. Profiles that require outbound
+routing across several exits need a mode that supports it.
+If the VPN works while the test fails, see
+[Profile test fails while connected](troubleshooting.md#profile-test-fails-while-connected).
+
+Starting a test from **Profiles** closes the setup dialog. You can visit other
+pages while the tests run and return to **Profiles** to see progress or select
+**Cancel tests**. Each row’s **Test result** column shows its latest status for
+the current desktop session. Select **Details** beside **Columns** to see the
+latest checks for all tested profiles across groups in one dialog. Select
+**Details** on a row to see that profile's checks. If the
+column is hidden, enable **Test result** under **Columns** or use **View test result**
+in the row menu. Use **Clear test result** in a row’s menu or details to clear
+one result. **Clear group results** clears completed results in the current group.
+In **All profiles**, the same action is called **Clear test results**. On narrow
+windows, scroll the table to reach the other columns.
+
+### Test VLESS Vision UDP
+
+1. In **Edit profile → Normal**, check that **Flow** uses Vision, the transport is
+   **Raw TCP** and **UDP forwarding** is **Automatic** or **XUDP**. The server
+   needs to support XUDP.
+2. From the profile row, choose **Test profile → Test all**. When comparing two
+   runs, use the same test URL and network path. Leave **DNS resolver (optional)**
+   empty to test the profile's configured DNS.
+3. Open **Details** and read **UDP download** and **UDP upload**. A pass shows
+   that the profile relayed test datagrams and received a reply from the test
+   endpoint. The built-in STUN check measures a short probe exchange. Use
+   separate checks for UDP/443, device-wide routing and sustained throughput.
+
+If TCP passes and UDP does not, check **UDP forwarding**, server support and the
+UDP test endpoint. If DNS times out while TCP works, try a configured DoH or
+DoT resolver through the profile. See [encrypted DNS and UDP capability](routing-and-dns.md#encrypted-dns-and-udp-capability).
+
+Use **Details** to tell where a test stopped. A timeout while opening the
+profile connection points to the connection to the profile server. A timeout
+while waiting for response headers or receiving a body means the test got past
+that opening step. To give a slow endpoint more time for another attempt,
+adjust **Core → Testing defaults → Timeout seconds**.
+
+URL and ping tests can also report profile TLS errors. If the certificate key
+type is unsupported, check the profile's server name and ask the provider what
+certificate that server presents. Keep certificate verification enabled.
+If the test reports an unsupported TLS fingerprint, match the provider's
+settings against the choices in the profile editor.
+
+### Subscription updates
 
 {{#include media/subscriptions.html}}
 
-**Add subscription** fetches the provider link and creates a group for the feed.
+Subscription settings show **On** or **Off** beside each switch. **Auto-update**
+refreshes the subscription at the chosen interval. Enable private or loopback
+destinations only for providers hosted on the computer or local network.
+
+In **Profiles**, choose **Add subscription** beside **Import profile** to open the
+provider form. You can also switch to **Add subscription** from the shared import dialog in **Profiles** and **Connection**
+and carry over an HTTP or HTTPS provider URL you already pasted. The form fetches
+the provider link and creates a group when you submit it.
 Select that group to update or delete the subscription. **Edit settings** opens a
 dialog for its link, interval and filters. Provider URLs remain in daemon settings. The feed can contain
 JSON profile data or newline-separated share links, including base64-encoded lists.
@@ -394,28 +495,88 @@ widget work remains scheduled and capability-disabled.
 Status labels stay on one line and use a dotted border and a light tint. Read the label to see
 whether the core is idle, connecting, active or needs attention.
 
+Under **Settings → Connection protection**, **Route private networks directly**
+is on by default so local devices and names such as `printer.local` use the
+Direct route. To use your own rules for those destinations, turn the switch off,
+save and reconnect. Include **Connection defaults** in a settings backup to
+carry that choice to another installation. [Private destinations](routing-and-dns.md#private-destinations)
+
+Under **Settings → Connection protection**, **Kill switch** is off by default and
+available with helper-based TUN on macOS, Windows and Linux. Turn it on and save while
+disconnected to block direct internet while the VPN is disconnected, starting or
+unavailable. The firewall permits traffic through the VPN and limits physical DNS
+during setup to lookups for the VPN endpoint. **Disconnect** stops VPN recovery
+and keeps the block. Turn off **Kill switch** and save while disconnected to
+restore normal internet access. After a reboot, the core reapplies the setting at
+startup. On Windows the guard also survives a helper restart. Turn off the kill switch to use Windows bypass prefixes again.
+
+Under **Settings → Window and tray**, **Reconnect after a network interruption**
+is on by default for helper-based TUN sessions on macOS, Windows and Linux.
+The core waits when the network route or VPN server hostname is temporarily
+unavailable and retries in the background. Select **Disconnect** to stop recovery,
+or turn the setting off to require a manual connection after future interruptions.
+
 ### What happens after Connect
 
-Choose a group, select a valid **Active profile** and press **Connect** once. The desktop starts the
+Choose a group, select a valid profile and press **Connect** once. While connected,
+choose a different profile in **Profile to use** and select **Switch profile**.
+With helper-based TUN on macOS, Linux and Windows, ordonnanz prepares the next
+server address while the current connection is up and places the firewall in a protected
+state before replacing the tunnel. A failed switch holds protection so you can retry
+or select **Disconnect** to release it. An enabled **Kill switch** continues
+to block direct internet after disconnect. Native VPN and proxy-only modes use their
+own connection handling. The current profile stays visible until the switch starts. The key exchange and peer
+authentication are shown side by side after the new session connects. The desktop starts the
 request immediately and shows elapsed time. The core prepares the selected
 profile, resolves the server, starts the resolver and asks the helper to apply
 the routes and firewall rules. The screen shows the current operation while
 the core is starting. Short steps may finish between status updates.
 
+On Windows, TUN checks DNS through the local Ordonnanz resolver before showing
+**Connected**. The check follows the profile's DNS rules while **Strict Route**
+keeps direct DNS blocked. If the DNS check fails, review the profile's resolver
+under **Routing Core → DNS** and reconnect.
+If an app closes a UDP DNS request before the reply arrives, the local resolver
+keeps its UDP listener running for the next request. If the browser reports that
+it cannot find a name after TUN connects, follow the
+[Windows TUN name checks](troubleshooting.md#windows-tun-shows-connected-but-names-fail).
+
+Windows TUN also sends a 1400-byte test message through the tunnel and checks
+that the same bytes come back. If the TCP connection closes early or reports
+another temporary network error, Ordonnanz tries once more within the startup
+timeout. If it still cannot verify the echo, it closes the tunnel and records
+the reason under `LI-13 TCP echo` in the diagnostics export.
+
 On macOS, **TUN only** and combined TUN modes use the helper. They build a
 session from the selected profile without creating a separate system VPN
 entry. The native VPN mode has its own setup and permission flow.
+
+The helper uses port 53 on the Mac's loopback address for DNS capture. If
+Ordonnanz reports that this port is in use, stop the other local DNS service
+or disconnect the other VPN before reconnecting.
+
+The helper applies DNS for enabled services in the current macOS network
+location in one system update. It saves the original DNS server addresses
+before applying changes and restores the addresses it still owns on disconnect.
+If you change a service's DNS independently, recovery preserves the newer setting.
 
 The macOS helper path checks the permitted server and requests an IPv4 answer
 for `example.com` through the local resolver in parallel. The server check
 opens a TCP connection for TCP profiles or verifies a QUIC handshake for
 QUIC profiles.
-The DNS query follows the profile's rules. A local or synthetic answer can
-satisfy it. If one finishes first, the screen identifies the remaining check.
-Failure or cancellation tears down the attempted tunnel. **Active** means
-these checks and the required local safeguards passed. Use **Test URL & ping**
-to check an actual site through the profile. A TCP connection alone cannot
-verify remote authentication or access to every site.
+The DNS query follows the profile's rules. The desktop also makes DNS-only
+checks for selected public domains when their routes allow tunneled DNS.
+Sites blocked by policy or sent directly are skipped. The checks send no
+web requests.
+
+The transport and tunnel safeguards determine readiness. The DNS checks run
+in the background and never delay connection. While connected,
+**DNS warning** can report an unusable startup answer, an optional name that
+the provider's resolver could not resolve, or a local or reserved address
+returned for a public name. Such an address can come from filtering
+or a modified DNS response. Configured host overrides and FakeIP answers are
+expected. Check **Routing Core → DNS** or run the DNS test in **Network Testing**
+if domain names still fail to open.
 
 On macOS, **Core → Connection limits → TUN DNS timeout** sets the wait per
 DNS upstream and for the startup server check. Choose 3, 5 (default), 10 or
@@ -426,19 +587,37 @@ increasing the timeout. Save and reconnect to apply the change.
 
 ### Cancel or recover a connection
 
+On macOS, if the TUN helper stops unexpectedly, it restores saved DNS when
+it starts again. With **Reconnect after a network interruption** enabled in
+**Settings**, the core can retry the connection after cleanup is confirmed.
+During a normal disconnect, the core retries temporary cleanup errors. Wait
+for **Ready to connect** before starting another connection.
+
+After an outage, macOS first waits for a default route and then checks whether
+the VPN server answers on the restored network. A route can return before
+internet access is ready. Ordonnanz backs off between checks and keeps trying
+without rebuilding the tunnel or using up a reconnect attempt. Disconnect
+cancels this wait. Once the server answers, the usual tunnel and safeguard
+checks run. Earlier failures remain in **Connection diagnostics** under recent
+events after recovery.
+
 While **Connecting**, choose **Cancel connection** or use the tray connection toggle.
 Wait for **Ready to connect** before choosing another profile. A permission prompt or
 a system call may need to finish first. Repeated requests for the same pending profile
 share one attempt. Conflicting starts can return a busy error. A cancelled attempt
 cannot publish a late connected result.
 
-Use **Emergency recovery** if the session stalls or the core becomes unavailable.
-This stops the session and clears the saved reconnect request. If the core started
-by this app has exited, the app starts a replacement. A live but unresponsive core
-or an unavailable external service must respond or be restarted separately.
-Recovery checks the core status again before reporting idle. Idle describes the core.
-Check network access and system proxy settings before reconnecting, because traffic
-can use the ordinary network after disconnection.
+In **Connection**, choose **Emergency recovery** if connecting or disconnecting
+stalls, or if the core becomes unavailable. The button stays available during
+**Disconnecting**. While **Recovering…** is displayed, the app clears the saved
+reconnect request and gives the core a limited time to stop the session. If the
+core started by the current app session has exited or stops responding, the app
+restarts it so the platform's interrupted-session cleanup can run.
+
+Wait for **Ready to connect** before reconnecting. The app checks that the core
+reports idle. Check network access and system proxy settings as well, because
+traffic can use the ordinary network after disconnection. If recovery reports an
+error, see [Recover a stalled connection](troubleshooting.md#recover-a-stalled-connection).
 
 | Interruption | What happens |
 | --- | --- |
@@ -446,7 +625,7 @@ can use the ordinary network after disconnection.
 | Core exits during startup or shutdown | The next core reads the interrupted state and attempts cleanup. If both processes exited, reopen the app. An interrupted start alone does not request automatic reconnection. |
 | Windows | Recovery uses the saved proxy snapshot and asks the configured tunnel helper to release its session, including routes, DNS rules and firewall changes. |
 | Linux | The helper cleans up on control socket loss. Startup checks saved resolver and desktop proxy snapshots. |
-| macOS | The tunnel helper handles session teardown. After a crash, proxy cleanup targets matching loopback endpoints. A lost in-memory proxy snapshot may require manual restoration. Native VPN sessions use the system extension stop action. |
+| macOS | The TUN helper restores saved DNS after a helper restart. System-proxy recovery clears matching loopback endpoints. If the original proxy snapshot was lost, restore custom proxy settings manually. Native VPN sessions use the system extension stop action. |
 
 If cleanup reports an error, check helper availability and permissions, then retry
 **Emergency recovery**. The core blocks new starts while interrupted cleanup is pending.
@@ -465,18 +644,41 @@ devices and people you trust. To update a subscription group, open **Profiles**,
 
 Under **Test**, enter a public HTTP or HTTPS address in **Profile test URL** and
 select **Test URL & ping**. While disconnected, only the test request uses the
-selected profile. While connected, the test uses the active profile. Wait for
-connection changes or recovery to finish before testing.
+selected profile. While connected, **Use current VPN** sends the active profile's
+test through the current connection. **Use direct internet**, if available,
+opens a separate session from the physical network to the profile server.
+Wait for connection changes or recovery to finish before testing.
 
-Open **Advanced · Connection tests** for URL / Ping, TCP and UDP speed tests, and
+The last profile check stays visible when you return to **Connection** in the
+same desktop session. Open **Advanced · Connection tests** for URL / Ping, TCP and UDP speed tests, and
 DNS checks while connected. The advanced test address has its own field and preset
-selector. UDP tests default to the built-in STUN round-trip and also accept a
-custom `udp://host:port` echo endpoint. **Test all** runs the full suite in order
-and keeps running when you navigate to another screen.
+selector. The transfer checks confirm that sample traffic can pass through the
+profile. The reported rate describes the short sample.
 
-**Traffic Proxy** and **Traffic Direct** show uploaded and downloaded bytes
-recorded for those routing decisions in the current session. A dash means the
-breakdown is unavailable. The Traffic panel also shows overall session and
+- **TCP download and upload** each use one request to a built-in HTTPS test
+  endpoint. A valid response carrying or acknowledging up to 4 KiB is enough to pass.
+- **UDP download and upload** each send three probes and pass on the first
+  matching reply. They use the built-in STUN endpoint or an optional
+  `udp://host:port` echo endpoint.
+
+If a result is **Unknown**, open its details. See [Transfer test timeouts](troubleshooting.md#transfer-test-timeouts)
+for help interpreting a timeout after URL / Ping passes.
+
+**Test all** runs the full suite in order
+and keeps running when you navigate to another screen. Use **Clear profile test**
+or **Clear result** to remove a completed check. **Clear results** clears the
+advanced results together.
+
+For a VLESS Vision profile, the UDP tests use XUDP through the profile server.
+The server must support XUDP. Standard Vision rejects UDP to port 443. Use the
+UDP/443 flow only when the profile needs that traffic and the server allows it.
+
+**Traffic Proxy** and **Traffic Direct** show the bytes sent and received
+through each route. The counts stay visible after disconnect and reset on the
+next connection attempt. **0 B** means the core recorded no bytes for that
+route. A dash means the core did not provide the breakdown. Try opening a site
+while connected and check which route's counters increase.
+The Traffic panel also shows overall session and
 lifetime totals, active duration, runtime generation and open connections.
 
 **TCP ping** measures opening the profile stream in milliseconds. **URL time**
@@ -531,6 +733,30 @@ expanded diagnostics are hidden; Advanced reveals them. Settings exposes the int
 selector (Basic/Advanced, stored locally) and a Tips panel; Core exposes the connection mode
 selector and the other daemon-backed settings.
 
+### Reusing tunnel connections
+
+When your VPN uses VLESS with TLS and XHTTP stream-one over HTTP/2,
+ordinary browsing, streaming and downloads can reuse the connection to
+the VPN server automatically. Gaming priority can stay off. This works
+for TUN, single-profile connections and the local HTTP and SOCKS proxy.
+A live update worker starts its own cache.
+
+The first connection still requires setup. Each later TCP destination
+gets its own HTTP/2 stream on a matching verified connection when one
+is available. Closing one stream leaves its siblings running. The app
+still handles HTTPS to its destination. The client stores no page content
+or media in this cache.
+
+Each dialer keeps up to four transports available for reuse for up to
+30 seconds from setup. The client shares a transport across up to eight
+streams and respects lower limits announced by the server. If a download
+fills the only slot, another request can use a different transport or open
+a fresh connection. The cache size does not cap total connections. Existing
+streams can finish after the cache entry expires. Routing decisions still
+apply per destination, and reuse requires the same exit, configuration
+and routing generation. UDP, direct connections and other transports
+keep their existing behavior.
+
 ## Logs and events screen (UI-26)
 
 {{#include media/logs.html}}
@@ -582,6 +808,317 @@ per profile (upload/download) in both Basic and Advanced modes and in the select
 detail. The daemon persists lifetime per-profile and monthly totals in `daemon-state.json`
 and attributes live bytes to the active profile while connected.
 
+At the bottom of **Connections**, **Recommendations** can suggest a Direct rule
+for an identified torrent app or an operating system update destination. The app
+checks flows that started in the last five minutes and requires data in both
+directions over Direct for the destination and transport it shows. It uses
+observed traffic and sends no extra requests. Update suggestions depend on the
+desktop OS and, on Linux, the recognized distribution repository in the flow.
+Update hosts and mirrors outside the recognized list do not produce suggestions.
+
+Direct uses your regular connection outside the VPN. If you choose a Direct rule
+in **Routing Core**, scope it to the checked destination and transport. Other
+destinations and networks can behave differently. Some VPN servers restrict
+torrent traffic. Use a server that allows peer-to-peer traffic if you want to
+keep your public IP hidden from peers. Recommendations leave routing decisions
+to you.
+
+## Gaming
+
+**Optimizer** includes the original Gaming tools. Choose a [traffic preset](gaming.md#traffic-presets)
+to favor short exchanges or playback. The category buttons filter the
+library without changing traffic. Select **Communication** for Telegram
+and WhatsApp, **Social** for social networks or **Gaming** for games and launchers.
+
+[Supported games](gaming.md#supported-games) and [supported applications](gaming.md#supported-applications) include the service test host for each title.
+A check on an icon means **Original** and a pencil means **Unofficial**.
+Read the [icon source](gaming.md#icon-sources) under **Title settings**.
+Both labels describe the artwork. Use **Live connections** to check which
+app or browser owns the traffic.
+
+Open **System → Optimizer** with **Command+Shift+G** on macOS or **Ctrl+Shift+G**
+on Windows and Linux. Connect a TUN profile and start a game. **Auto select**
+follows a priority game first, then other games and active clients within
+the current filters. Choose **Games** to hide launchers and chat apps or
+**Applications** to focus on them. **More filters** combines publisher
+group, running status and saved preferences. The library count includes
+matching titles even when closed. **Clear filters** restores the full list.
+Filters affect the display only. Hidden games retain their priority.
+See [desktop game detection](gaming.md#desktop-game-detection) for platform
+requirements and missing titles. **Running now** shows a separate connection count and scheduling status
+for every recognized title. Select a card to inspect its sockets or edit
+settings under **Title settings**. The [library overview](gaming.md#finding-a-game-or-application)
+shows the selected title's traffic totals. Selection never transfers priority from one title to another.
+You can start service tests for different titles independently. Results
+stay with their own title even when tests finish out of order. Queued tests
+keep waiting for a worker. Disconnecting or switching tunnels clears the
+displayed timings and discards late results. Saved preferences stay in place.
+
+Incoming UDP replies keep an association alive even if the game sends
+nothing for a while. A dropped outgoing packet cannot extend its lifetime.
+
+Open **Game or app** and type a name or short ID. The list and search
+results appear alphabetically by display name, with numbered editions in
+numeric order. Pick a suggestion with
+the mouse or arrow keys and Enter. Clear filters and choose **Use custom** for a local title
+that is missing from the list. Up to 64 custom titles can store notes.
+Custom titles do not create process matches, test hosts or routing rules.
+The LAN entry has no public test.
+
+Open **Region** to search suggestions or type a value. The list includes
+common labels, any region hints from the selected title's live flows and its
+saved region. These are suggestions. Availability depends on the game.
+Enter the ping reported by the game as a whole number in milliseconds.
+Choose **Save for this title** to store the region, ping and priority choice
+locally in the daemon across restarts. Save each title separately before
+leaving the page. Region and ping never override matchmaking or routing.
+
+For recognized games, **Priority for this game** can opt an individual game
+out of the main switch. Saving updates scheduling for open sockets. The
+master switch must be on for a game to receive priority. Launchers keep
+ordinary scheduling and the temporary update filter remains session-wide.
+
+While the page is visible, the daemon checks running names about every five
+seconds. Only recognized titles appear here. Socket ownership is resolved
+separately. A client can be running while the game has no identified flows.
+Process permissions, sandboxing, shared runtimes and ambiguous names can
+prevent detection. On Linux a translated game may only expose a runtime or
+a shortened name. The daemon skips ambiguous matches and never reads game
+memory. A game can also own login, voice and download sockets.
+
+### Advanced connection view
+
+The full-width **Live connections** table sits below **Title settings**
+and **Service test**, above **Service routes**. It shows up to three rows
+at a time. Scroll inside the table to see more. Column headings stay in
+view as you scroll down. Long destinations and exit names end in an
+ellipsis. Hover over a shortened value to read it in full. Source and
+region appear below the destination, and scheduling hints appear below
+the exit. The count includes matching rows outside the visible area.
+
+Expand **Advanced connection view** and choose **Source** to separate
+**App** connections from **Web** service matches. Web can include
+background requests. Under **Title settings**, expand
+[Browser detection lists](gaming.md#browser-detection-lists) to check
+GeoSite and GeoIP availability or load missing lists. An IP estimate
+keeps standard priority. Combine it with
+a TCP or UDP filter, or search destinations, exits and DNS region hints.
+See [Gaming detection](gaming.md#desktop-game-detection) for examples.
+Sort by first reply, priority, downloaded bytes or uploaded bytes. Connections
+without a reply appear last when sorting by first reply. Totals include all
+matching connections, including rows outside the visible area. **Reset view**
+clears the search, filters and sorting. These controls never move an open connection.
+
+### Service routes
+
+Select a title in **Running now** or **App & game library**. **Service routes**
+shows that title's services. For longer lists, select **Tested**, **Untested**
+or **Direct rules** to narrow the results. **All routes** clears that filter.
+Switch back to review its previous comparisons
+in the same tunnel session. Titles that share a host also share its route
+and measurements. Direct options require the kill switch to be off.
+
+Under **No eligible address observed**, choose **Add by domain**. Review
+the host and scope before confirming. For example, `steamcontent.com`
+includes its subdomains. The [Discord voice entry](gaming.md#discord-service-routes)
+also covers regional subdomains on TCP 443. Look for `*.` beside the host.
+A separate CDN entry like `steampipe.akamaized.net`
+covers only that exact host. Each requires its own approval. The preview
+sends no probe and adds no fixed IP, GeoIP or GeoSite list.
+
+- With TUN connected, approval lasts for the current routing generation
+  of this session. Without TUN, it queues for the next desktop TUN session,
+  whichever profile connects. Restarting the daemon clears pending choices.
+- **Remove domain rule** cancels a pending choice or stops using the rule
+  for new connections. Address approvals remain independent. Existing
+  connections keep their path. A failed direct dial revokes the matching
+  approval and retries the VPN.
+- A matching connection from **any app** can reveal your public IP to
+  the destination. The daemon checks the actual address and DNS match
+  when a connection starts. An approved domain can still be untested.
+
+For address comparisons, connect TUN and open the store, sign in or start
+a download. The list separates
+store, sign-in, online API, community, friends and downloads where supported.
+A service without a matching address stays untested. Game connections are
+listed separately using the game's own observed sockets. A store test cannot
+tell you whether matchmaking, a voice call or a UDP relay is reachable.
+
+The list uses specific service names such as `store.steampowered.com`,
+`api.steampowered.com`, the download domain `steamcontent.com` and its
+subdomains, and `download.epicgames.com`. It keeps up to four endpoints
+per category and service. Routing directly requires a public address, a recent
+unambiguous DNS record and a default VPN route on TCP 443. Explicit rules,
+including local blocks, appear as read-only when identified. Private DNS,
+shared IPs and other ports can prevent identification.
+
+- **Compare with direct** opens a preview for a domain. **Test address**
+  opens it for a single observed endpoint. Opening the preview sends no
+  requests. With TUN connected, use the service to populate addresses.
+  **Start comparison** requests HTTPS headers at the same host and
+  address on both paths. The direct request exposes your public IP to
+  the host. The test sends no account credentials. HTTP 403 means the
+  request was denied. A CDN can reject requests for its root path while
+  still serving files. Timeouts and TLS errors alone cannot establish
+  country-level filtering. Previous results remain visible after DNS
+  expires, with changes paused until a fresh match.
+- **View results** shows the last comparison. **Previous results** means
+  the test is historical and DNS no longer uniquely confirms this address.
+  Core requires a matching observation less than 60 seconds old. A shared
+  IP can also prevent a match. Existing sessions can continue. A 404 for
+  the root path says nothing about a specific attachment or UDP call.
+  Use **Compare again** when the address becomes eligible.
+- **Use direct** is your choice even before testing or after a failed test.
+  Both paths returning 2xx with direct at least 20 ms and 10% faster
+  highlights the option for two minutes. This measures response time.
+  File throughput can differ. The comparison never switches the route.
+- Each approved address uses a named session outbound. New connections
+  from any app to that matching host and address on TCP 443 bypass the VPN.
+  Approving a download leaves store, login and game routes unchanged.
+  If direct TCP setup fails, the daemon removes that approval, reports the
+  failure and retries the configured VPN path.
+- **Remove direct route** restores the configured route for new connections.
+  Open transfers keep their path. Disconnecting or replacing the routing
+  generation ends approvals and clears the results.
+
+### Reading the results
+
+- **Test latency** contacts the displayed HTTPS host through the active
+  profile on request. **VPN setup** times the outbound connector. **TLS**
+  covers the remaining trust preparation and secure handshake with the service.
+  **Response** runs from the request through the final response headers.
+  **HTTPS total** already includes all three. For example, 208 ms of setup
+  within 859 ms total leaves 651 ms for TLS and response together.
+  On desktop TUN, repeat the service test within 20 seconds. **Reused HTTPS
+  connection** means the daemon sent another HEAD request over the existing
+  verified connection. **Reused** in the setup and TLS rows means
+  encryption is still active and no new handshake was needed. After 20 seconds
+  idle or 30 seconds total, the next test opens a fresh connection and checks
+  the server certificate again. Repeating tests cannot extend that 30-second
+  limit. A closed socket or a change of exit also requires a new connection. A server may decline HEAD requests. Up to
+  four idle service connections are held in memory per tunnel. No response
+  body, account cookies or game data is cached. Direct comparisons still
+  establish separate connections on both paths. The service and the match
+  may use different routes.
+- **Live connections** shows the observed TCP or UDP peer, selected outbound,
+  byte counts and elapsed time from the first metered upload to the first
+  metered reply. This includes application processing. The peer may be a
+  relay. A check mark beside an exit means gaming changed the group choice.
+- **Region** explains where to look in the game. A DNS region hint is a literal
+  label from a hostname and can describe a shared edge. Use the game's own
+  display for match region and ping. The daemon sends no match addresses
+  to a location service.
+
+### How priority works
+
+**Enable traffic priority** starts enabled and can be changed for the running
+daemon. It affects identified TUN games across the library. Launchers keep
+normal scheduling. If a game, chat client and launcher are active together,
+each scheduling round serves up to three game replies, one interactive
+reply and one turn of the ordinary scheduler. **Interactive UDP** calls
+and short app exchanges share the interactive turn. Empty queues skip their turn.
+The chat hint only affects reply scheduling and eviction order in TUN.
+
+An identified communication app needs a small UDP upload and at least three
+small replies on the same socket. Packets above 512 bytes or a gap of
+more than two seconds since upload reset the hint. This pattern can include
+non-voice traffic. No packet content is inspected to identify a call.
+Disabling priority clears the chat hint and cancels the update filter.
+Toggling priority keeps established flows on their current path.
+
+A game can queue eight extra outgoing UDP packets during a brief burst
+(40 in total per association). Ordinary flows keep their 32 slots. When
+the table is full, new associations can replace ordinary ones. Active
+associations for known games, launchers, communication apps, Spotify and SoundCloud are
+protected from this replacement even if scheduling priority is off.
+Silence starts an asynchronous socket check for those associations after
+the UDP idle interval. Core checks again after 30 seconds if the owner
+is present or the lookup is inconclusive. Two missing or changed owner
+reports at least three seconds apart release the mapping. Permission
+errors do not count as closure. A sustained overload can still drop
+packets. No queued packet is retransmitted by this feature.
+
+Priority TCP games use immediate acknowledgments on the local TUN side.
+Turning priority off restores the original acknowledgment delay without
+restarting the stream. This does not change the remote server's TCP settings.
+
+After normal capacity and the TCP burst allowance are used, each protocol
+has its own Gaming reserve. Core rounds one slot per 32 configured flows
+up to a whole number, with a minimum of two and a maximum of 32. Apps can
+use the first half, rounded down. Priority games can use the entire reserve.
+The owner check runs off the packet loop. Each protocol can hold up to
+32 lookups for up to 250 ms, keeping one TCP SYN or up to four UDP packets
+per lookup. Unidentified flows cannot claim extra slots.
+
+### Choosing an exit for everyday traffic and games
+
+For a routed Linux or macOS helper tunnel, or a routed local proxy, configure
+a random, round-robin or least-ping group. Include its members in the existing
+observer and choose a reachable probe URL. Background monitoring reuses the
+last five attempts. For burst monitoring choose a window of at least three.
+No extra requests or subscription are needed.
+
+New connections compare fresh results after at least three attempts per
+exit. Only an alternative with no failures in its window can replace the
+selected exit. A failed window or missing UDP capability can trigger that
+change without a latency threshold. With healthy paths, small differences
+keep the original selection.
+
+| Traffic | Time compared | Minimum improvement |
+| --- | --- | --- |
+| Ordinary VPN or local proxy | Mean plus one standard deviation | Both 15 ms and 20% |
+| Identified priority TUN game | Greater of latest time and mean plus twice the standard deviation | Both 10 ms and 10% |
+
+If the choices differ, TUN can wait up to 5 ms for the socket owner. Late
+identification still enables queue priority. Turning off game priority keeps
+the ordinary comparison active. The `measured` stage indicates an ordinary
+exit change and `gaming` indicates a game choice. Existing flows keep their
+exit. Direct and reject decisions, least-load and failover policies, the
+designated fallback, group membership and destination stay in force.
+
+A failed HTTP probe can reflect a service error. Use the game's own network
+display to check packet loss and ping during a match. Probe timings cannot
+guarantee a lower match ping or move a player to another region.
+
+The Windows TUN driver and macOS Network Extension use a fixed prepared exit.
+Single-exit profiles and profiles without suitable measurements keep their
+configured route. Queue priority and timing still work when attribution and
+the test connector are available.
+
+### Temporary Windows download filter
+
+On Windows, enable **Pause Windows Update downloads** while connected with
+priority on. For up to 30 minutes the daemon rejects new TUN flows to known
+download hosts while a prioritized game has received a reply
+in the last 10 seconds. The filter
+requires a fresh, unambiguous DNS association under
+`download.windowsupdate.com` or `dl.delivery.mp.microsoft.com`. Shared
+addresses, other hosts, existing transfers and traffic outside TUN can still
+carry downloads. The switch arms the filter, so it may resume during another
+game within that time. Turn it off or disconnect to clear it. Windows services,
+update settings and firewall rules stay untouched.
+
+## Background tests and results
+
+You can switch desktop pages while a profile test, connection test, DNS check,
+route trace, outbound server check or routing validation runs. Return to the
+page where you started it to see the progress or result. Desktop results are
+kept for the current app session. **Network Testing → Connection tests** reads
+its job list from the running core.
+
+| Where you started | Where to find and clear the result |
+| --- | --- |
+| **Profiles** | The **Test result** column shows each profile’s status. Open **Details** or the row menu for **Clear test result**. Use **Clear group results** in a group or **Clear test results** in **All profiles**. |
+| **Connection** | Use **Clear profile test** under **Test** for the standalone result. If you chose a network path while connected, reopen the test dialog and use **Clear test result** there. Under **Advanced · Connection tests**, use **Clear result** for one check or **Clear results** for the suite. |
+| **Network Testing → Connection tests** | Use **Clear** on a finished job or **Clear finished jobs** for the list. The jobs are hidden from this desktop view until the current app session ends. |
+| **Network Testing → Route trace** | The result appears under **Decision** and **Evaluated rules**. **Clear trace** keeps the destination, transport and port ready to use again. |
+| **Routing Core → Routing** | Clear an outbound’s last test from its row menu, or use **Clear server result** in its editor. **Clear validation** clears the report for the routing draft. |
+| **Routing Core → DNS** | Use **Clear site results** for the site lookup batch. **Clear resolver results** clears the public resolver check so you can run it again with **Check public resolvers**. |
+
+Clear actions apply to finished results. To stop the current profile batch,
+use **Cancel tests** in **Profiles**. To stop a running network test job,
+select **Cancel** next to it in **Network Testing**.
+
 ## Network Testing (UI-28 and UI-30)
 
 Open **Network → Network Testing**. The default shortcut is **Command+6** on
@@ -592,12 +1129,14 @@ tabs when you are on this page. Other test shortcuts act on the selected tab.
 ### Connection tests
 
 Choose **Connection tests** to run URL, latency, TCP ping, exit IP, TCP/UDP
-throughput, DNS, service or compound tests through the active profile. Choose a
+transfer checks, DNS, service or compound tests through the active profile. Choose a
 test URL preset or enter your own address. **Run test** and **Refresh** sit at
-the right of the testing panel in English. The job list shows queued, running
-and finished tests and lets you cancel a job. Open a result to see its
-measurements or why a result is unknown. UDP tests default to the built-in
-STUN round-trip and can use a custom `udp://host:port` echo endpoint.
+the right of the testing panel in English. Tests keep running when you leave the
+page. The job list shows queued, running and finished tests and lets you cancel
+a job. **Clear** removes a finished job from the desktop view for the current
+session. **Clear finished jobs** clears all finished rows. Open a result to see its
+measurements or why a result is unknown. For a transfer timeout, check the
+[stage shown in the result](troubleshooting.md#transfer-test-timeouts).
 
 {{#include media/testing.html}}
 
@@ -607,7 +1146,10 @@ Choose **Route trace** to check how the active router would classify a domain
 or IP without sending traffic to it. Enter the destination, TCP or UDP, and a
 port. **Decision** shows the matched rule or final fallback, the outbound and
 the route generation. **Evaluated rules** shows which rules the router
-checked. Hover over a shortened outbound name or focus it with Tab to read it.
+checked. The latest trace and its inputs are available when you return to
+**Route trace** during the same desktop session. Select **Clear trace** to clear
+the result and keep the destination ready for another trace. Hover over a shortened outbound
+name or focus it with Tab to read it.
 
 {{#include media/trace.html}}
 
@@ -629,18 +1171,63 @@ covers the selection strategies and the settings shared between the form and **A
 visual editor and **Advanced JSON** for the same document. Advanced interface mode
 opens the JSON editor by default. Switching to DNS keeps the routing draft.
 
+### Recommendations in Routing Core
+
+Next to **Bypass lists**, expand a recommendation to inspect its destinations
+and transport. **Select all** includes both **Direct** and **Block**. To block
+ads alone, select the ad rows individually. **Add to draft** appends the
+selected rules. **In document** means the draft already contains the rule.
+
+Review **Routing rules** and choose **Validate route**. This checks the
+document. Choose **Apply** and confirm to fetch missing lists and activate
+the draft. If a list fails to load, review the error and retry or remove the
+affected rule. **Reset changes** discards all unsaved edits. To undo an
+applied rule, remove it in the editor and apply again.
+
+Direct downloads use your regular connection and can reduce VPN data usage.
+Update presets are available before any traffic is observed. Check access
+on your network first. Windows Update and Apple software downloads use
+GeoSite. On Linux, select Ubuntu, Debian, Fedora, openSUSE, Arch Linux or
+Alpine Linux for the listed package hosts. Ubuntu and Debian also offer
+separate reporting controls. A recent two-way Direct exchange from a recognized torrent
+app enables a rule for that IP and transport across all apps and ports.
+Peers can see your public IP on Direct.
+
+Google Ads, other ad networks and telemetry have separate block rules.
+**Broad ad blocking** uses `geosite-category-ads-all` and can overlap with
+individual network lists.
+GeoSite matches domain lists when the router knows the hostname. GeoIP rules can block listed
+phishing and malware addresses even when the hostname is unavailable.
+The public tracker
+rule sends tracker requests outside the VPN and exposes your public IP to
+trackers. Peer connections follow separate rules.
+Blocking can affect sponsored links, site features and crash
+reporting. Content served from other domains can still appear.
+
+Use **Network Testing → Route trace** to check which rule wins. Domain
+matches normally precede IP matches. Within each stage, earlier rules take
+priority. Make a fresh request and check its actual decision in **Connections**.
+
+### Routing editor controls
+
 - **Routing flow preview** shows the draft from capture through the routing
   decision to direct, proxy or reject. Select a node to inspect its details
   and open an action such as adding a rule or outbound, editing the fallback
   or opening DNS.
 - **Outbounds**, **Outbound groups** and **Routing rules** use tables. Open
   the row’s **⋮** list for its available actions. The outbound reachability
-  check reports its result next to the row. Use **Move up** or **Move down**
-  to change rule priority. The first matching rule wins.
+  check keeps running when you leave the page. Return to the row to see the last
+  result for its server address and port, including tests started in the outbound
+  editor. Clear an individual server result from the outbound’s actions.
+  Use **Move up** or **Move down** to change rule priority. The first matching rule wins.
 - **Add rule**, **Edit rule** and **Edit final fallback** open dialogs. Rule
   matchers still support suggestions and tokens for domains, IP/CIDR, GeoIP,
   Geosite, network, protocol and process. Saving a dialog updates the draft.
-  **Validate route** runs the daemon checker and **Apply** activates the draft.
+  Bypass Iran adds a managed Geosite tag for a supplemental list of Iranian-hosted domains.
+  Keep the generated tag as entered. Reapply Bypass Iran if a syntax check flags that tag after an edit.
+  **Validate route** checks the current draft in the background. Return to the
+  same draft to see the result. **Clear validation** removes the report. **Apply**
+  activates the draft.
 
 With no proxy outbound defined, unmatched traffic follows the final fallback,
 which defaults to `direct`. **Reset to default** keeps custom rules and bypass
@@ -651,13 +1238,20 @@ and daemon readback of the applied document.
 
 `RoutingSystemScreen.tsx` (Routing System) displays the live read-only OS network map from
 `GET /v1/network/map`: hostname/platform, interfaces and addresses, default and full routing
-tables, DNS servers/search domains and system proxy state with collector notes. The
+tables, DNS servers/search domains and system proxy state with collector notes. On Windows,
+the daemon collects the map and software diagnostics in one PowerShell session per refresh.
+If a query fails, the page displays the available data and identifies the missing check.
+Long lists scroll inside their panels. Tab to a list to scroll it with the keyboard. The
 **Other VPN and proxy software** panel lists software found by name (running/not running,
 category, path, local ports and evidence) together with warning notes for possible
-conflicts and an orphan-leftovers section (removable leftovers are cleaned automatically
-after a safety re-check, protected items owned by a running client app are kept, manual
-items need your attention), explains the checks honestly, and gives a beginner tip for
-what to do if a listed VPN or proxy keeps ordonnanz from connecting. Profiles adds an
+conflicts and leftovers. Select **Review cleanup** in the panel header to see which items
+are eligible. The dialog also reports when there is nothing to clean. After confirmation,
+the daemon rechecks the selected items while ordonnanz is disconnected.
+If a VPN is using a route, disconnect it in that app or in system settings and refresh.
+On macOS, select **Remove route** beside an interface-scoped IPv6 tunnel default in
+**Default routes** to remove that single entry. Confirm the interface and gateway,
+then approve the macOS administrator prompt. The app rechecks the exact route before
+removing it. Reconnect the VPN that configured it to restore the route. Profiles adds an
 **Import from other VPN apps** panel that lists detected client data sources and their
 profiles (importable or skipped with the reason), imports them into ordonnanz, shows a
 per-profile result summary, and offers a delete-source-files checkbox only for sources
@@ -702,6 +1296,11 @@ APIs instead of relying on a Unix `ps` command; Linux reads full executable path
 limits are listed as honest collector notes; auto-refresh can be toggled and manually
 refreshed.
 
+If a Monitoring refresh is still collecting data, another refresh shares that
+collection. The next refresh after it completes requests new data. **Routing
+System** also shares overlapping network map requests and collects a fresh map
+after cleanup or route removal.
+
 ## Routing Core DNS tab (UI-31)
 
 {{#include media/dns.html}}
@@ -718,30 +1317,60 @@ to restore resolver choices and the path map. On macOS, follow the
 [local update verification steps](desktop-distribution.md#verify-a-local-update-on-macos)
 if reopening the app leaves the previous core running.
 
-Choose **Edit DNS choices** to change the two resolvers. Select a preset or
-**Custom DNS** independently for **Remote DNS** and **Local DNS**.
+### Choose resolvers
 
-- **Remote DNS** resolves proxied names through the tunnel. A custom resolver
-  can be a UDP IP address, a DoT endpoint such as `tls://resolver.example:853`,
-  or a DoH endpoint such as `https://resolver.example/dns-query`. Use DoT or DoH
-  if your profile can carry only TCP.
-- **Local DNS** resolves direct names over the physical network. Use captured
-  system DNS, a preset, or a custom UDP IP address such as `192.0.2.53` or
-  `udp://[2001:db8::53]:53`. An address without a port uses UDP port 53.
+In **Edit DNS choices**, set the two paths independently.
 
-**Apply DNS choices** saves the selection through `/v1/dns/preferences`.
-An active tunnel reconnects to pick up the change. macOS native mode uses the
-new choices on its next connection. The tab also shows a DNS network path map
-for both lanes (routing decision, resolver, physical network or VLESS tunnel, plus explicit
-DNS rules), and test multiple sites at once. Each site result shows its routing decision
-(outbound, rule/final, stage), resolver tag/address, path (`Remote · VLESS tunnel`,
-`Local · physical network`, cache/hosts or blocked before resolution) and latency, alongside
-the existing active-pipeline summary, cache flush and resolver catalog. When the active
-profile's outbound cannot carry UDP DNS (for example VLESS Vision), it explains that plain
-DNS cannot work, recommends public DoH/DoT resolvers (Cloudflare, Quad9, Google), disables
-plain UDP remote options and automatically probes `/v1/dns/probe` to show which endpoints
-answer through the active profile. Local DNS choices use the system-captured resolver or an
-explicit local UDP resolver bound to the physical interface on macOS, Linux and Windows.
+- **Remote DNS (proxied names)** uses the VPN. The **Global DNS** group lists public
+  resolvers, including IPv6 addresses where available. For a profile that carries
+  only TCP, choose **Automatic**, DoH or DoT. **Custom DNS** accepts a UDP IP address
+  on UDP-capable profiles, an HTTPS DoH URL or a `tls://` DoT address.
+- **Local DNS (direct names)** uses the physical network. Choose **Automatic**,
+  **System DNS (captured before tunnel)**, a UDP preset or **Custom DNS**. A custom
+  address such as `192.0.2.53` uses UDP port 53. To specify a port on IPv6, use
+  brackets, for example `udp://[2001:db8::53]:53`. Applying **Bypass Iran** adds
+  **Iran DNS** to the list. Some of those addresses work only on specific networks.
+
+Choose **Apply DNS choices** to save. An active helper-based tunnel reconnects.
+On Linux and macOS, disconnect before changing DNS choices if the kill switch is
+enabled. On macOS, Native mode uses the saved choices on its next connection.
+
+### Automatic DNS with a country bypass
+
+In helper-based desktop TUN, **Local DNS → Automatic** gives priority to the
+country of the applied **Bypass Iran**, **Bypass China** or **Bypass Russia**
+preset. For example, with Bypass Iran applied, the app prefers working Iranian
+resolvers even if the public IP would suggest another country. If the regional
+resolvers fail, it can use captured System DNS or a public direct resolver.
+
+With no country bypass applied, Local Automatic can use a short HTTPS lookup
+to estimate the country of the physical connection. The app keeps the country
+code and skips the lookup while the kill switch is enabled. **Remote DNS →
+Automatic** measures public DoH and DoT independently through the session's
+primary VPN outbound. Profile DNS rules still govern names that match them.
+[Resolver selection and fallback](routing-and-dns.md#dns-pipeline)
+
+### Verify the selected resolver
+
+1. Connect the profile and wait for **Active**. Automatic checks start after
+   connection.
+2. In **Active DNS pipeline**, choose **Refresh status** to see the current
+   **Local server** and **Remote server**. Use **Final server** to see the
+   configured pipeline fallback.
+3. Enter a direct-routed name and a proxied name on separate lines under
+   **Test DNS for multiple sites**, then choose **Test sites**. Compare **Route**,
+   **Resolver** and **Path** on each result. A matching DNS rule or a fallback
+   can cause an individual lookup to use a different resolver. **Source** shows
+   when a result came from cache.
+4. Choose **A** to request IPv4 answers or **AAAA** to request IPv6 answers.
+   Either record type can be requested from a resolver addressed over IPv4 or
+   IPv6.
+
+**Flush cache** clears saved answers if you need to repeat a lookup. Site tests
+continue in the background. **Clear site results** and **Clear resolver results**
+clear their respective results independently. On a TCP-only profile, the DNS tab
+also checks the public DoH and DoT endpoints and shows which answer through the
+active profile.
 
 ## macOS Network Extension provider and IPC
 
@@ -799,13 +1428,24 @@ bound to the invoking uid. The helper opens a `utun` interface, routes traffic t
 pins the server route through the physical default gateway, installs the PF guard/permit
 rules, forwards loopback DNS to the daemon resolver and restores routes/PF/DNS on
 disconnect. It stays resident with all machine state removed after teardown across app
-launches and reboots, so reconnect never asks for administrator authorization again; the
-prompt only returns when a bundled app update changes the helper binary and the installed
-copy must be refreshed. While connected the helper also watches the physical default route
+launches and reboots. Reconnecting waits for the installed service without requesting
+administrator approval again. If the helper needs repair after an update, disconnect
+when convenient and choose **Permissions → Install TUN helper once**. Reopening the
+desktop checks for a running background core before launching another one and retries
+reading settings and profiles while the core becomes ready. An active session takes
+precedence over a saved reconnect request.
+
+If you see **Tunnel cleanup could not be confirmed**, wait before reconnecting.
+The core retries automatically while the helper restores DNS, routes and firewall
+rules. A pending cleanup blocks a new tunnel. The warning clears when the core
+confirms recovery or reports a new active connection. If the warning persists,
+check the connection log before trying again.
+
+While connected the helper also watches the physical default route
 read from the routing table (ignoring the tunnel's own scoped and split default routes, so
 its own route changes are never mistaken for a network change) and repairs the bring-up
 state after a real interface or gateway change; the daemon health monitor detects route
-changes or a stopped flow loop, automatically reconnects the active
+changes, a closed helper connection or a stopped flow loop, and can reconnect the active
 profile with backoff (waiting while no default route exists), and records diagnosed
 reconnect/network events for the Diagnostics screen. In TUN mode the captured resolver uses
 split DNS: direct-routed names resolve through the local/system resolver captured before
@@ -814,9 +1454,9 @@ use the remote resolver through the VPN tunnel (`udp://1.1.1.1:53` when no profi
 section is configured); explicit DNS rules and `detour` tags select their configured path,
 and unsupported schemes fail closed. The daemon periodically probes the VPN server so it
 reconnects after a network change even when the default route looks unchanged. The physical default-route interface and gateway are discovered at
-runtime and re-read as the network changes; direct sockets bind the current physical
-interface, and captured DNS snapshots/restores each network service's original servers
-rather than clearing custom DNS. TUN flows follow the active routing/bypass rules for TCP and
+runtime and re-read as the network changes. Direct sockets bind the current physical
+interface. The helper keeps a recovery record of the DNS addresses it changes and
+removes the record after successful restoration. TUN flows follow the active routing/bypass rules for TCP and
 UDP: direct rules connect through the physical interface (with a helper PF permit and no
 route hijack), reject rules fail closed, domain rules match recently resolved answer IPs,
 and applying/bypassing routing rules hot-swaps the live runtime. Each per-flow TCP listener
@@ -865,6 +1505,36 @@ polling status, executing widget/control actions and refreshing WidgetKit/Contro
 while the GUI app is closed. When the LaunchAgent cannot be installed or loaded (for
 example running the unbundled development binary), the embedded host worker remains the
 fallback and quitting the app marks the snapshot unavailable as before.
+If the widget shows **Unavailable** after an upgrade, open ordonnanz from
+Applications. Opening the window requests a new widget timeline even when the
+background connection has stayed active. With missing or stale data the widget
+requests a retry after one minute. macOS schedules the actual refresh. The macOS installer
+registers the bundled widget for the signed-in user. An older copy of the app in
+Applications can keep its widget running even after an upgrade. Keep backups
+as ZIP archives outside Applications. If the desktop still shows the old
+widget, remove it from the desktop and add it again from the widget gallery.
+This does not change your VPN settings.
+
+While connected, ordonnanz samples status and traffic every second. Click the
+circular **Refresh** arrow on any size of widget to read the latest sample.
+This works even if you have turned off connection controls. **Next check**
+(the timer icon on small widgets) counts down in minutes and seconds to the
+next scheduled request. At zero, macOS may still be waiting to refresh the
+display. Check **Updated** for the age of the displayed sample. Changing the
+connection also requests a refresh.
+
+On the **small macOS widget**, click **Group** to open a list of groups with
+valid profiles. Pick a group to see only its profiles. Each page shows up to
+four rows. Use the bottom arrows for more pages, the top arrow to change
+groups, or **×** to return to status. Browsing leaves your VPN untouched.
+Selecting a profile switches to it if connected, or sets the target for the
+next connection if idle. The power button still connects or disconnects.
+
+The picker requires a fresh status, visible profile names and enabled widget
+actions under **Settings → macOS widgets & controls**. It appears when the
+background worker has supplied at least one valid group. For very large lists
+use **Profiles** in the app. Small widgets share the same open list.
+
 The widget shows the current connection state and profile, a live relative timer for when
 the status snapshot was last updated, session and total upload/download traffic, active
 connection count, and a selectable list of valid profiles in the medium and large families
@@ -993,33 +1663,187 @@ macOS. Save and reconnect to apply the reset.
 | --- | --- | --- |
 | TCP buffer per direction | 16, 32 or **64 KiB** | Each connection has one send and one receive buffer. Try 32 KiB if many connections stay open. Raise it if transfers slow down. |
 | TCP queue depth | 4, 8, 16 or **32 chunks** | Each direction has its own queue. Try 8 chunks to limit memory during bursts. A smaller queue pauses the sender sooner. |
-| Tunnel polling interval | 5, **10** or 20 ms | Try 20 ms for fewer timer wakeups. Shorter intervals can reduce the wait for replies at the cost of more CPU wakeups. Incoming packets also trigger processing. |
+| Network jitter management | **Adaptive** or Fixed thresholds | Adaptive accounts for changes in the gaps between arrivals. Try fixed thresholds to compare on a stable connection. Both modes forward ready data immediately. |
+| Shared TCP streaming buffer | Off, 1, **4**, 8 or 16 MiB | Limits extra queued download payload across the tunnel. Try 1 MiB to conserve memory or 8 MiB if several busy downloads compete. Off keeps only the base TCP queues. |
+| Tunnel polling interval | 5, **10** or 20 ms | Controls timer checks such as TCP retransmissions and idle cleanup. Incoming packets and ready TCP or UDP replies wake the tunnel immediately. Try 20 ms for fewer timer wakeups. |
 
 Bold values are the defaults. Change one setting at a time and compare the
 same workload after reconnecting. For example, 32 KiB buffers and 8 chunks
 give each TCP connection 64 KiB of socket buffers and up to 192 KiB of queued
-payload. The queues fill on demand. The displayed capacities exclude protocol
+payload before borrowing from the shared pool. The queues fill on demand.
+The displayed capacities exclude protocol
 state, in-flight data and other memory used by the core.
 
-The local mixed proxy caps concurrent client flows at `connection.max_connections`
-(default 384, configurable 1..=4096 in Core → Connection limits): excess connections
-are closed and a bounded warning is recorded in the routing log. The current open count is
-reported on Connection. Each
-proxied direction copies in 4 KiB chunks (`COPY_BUFFER_BYTES`), so idle and active local
-proxy flows hold fixed small buffers instead of growing with traffic. The control API's
+When a TCP connection closes, the tunnel frees its buffers and reports its
+final byte counts to diagnostics without keeping another copy in the packet loop.
+
+For help choosing settings, see [Video playback in TUN mode](troubleshooting.md#video-playback-in-tun-mode).
+
+### Local proxy buffer budget
+
+The local mixed proxy uses **Proxy buffer budget** in Core → Connection limits.
+Each unit of the existing `connection.max_connections` setting supplies 8 KiB
+(default 384 units, or 3 MiB). Each connection starts with 2 KiB per direction.
+At the default setting, up to 768 light clients can share the read buffers.
+Sustained uploads and downloads can each grow to 64 KiB in steps after
+consecutive full reads. Growth above 8 KiB requires at least twice the
+proposed size free in the pool to leave room for other connections.
+Small requests are forwarded without waiting to fill a buffer.
+When growth would exceed the budget, the transfer continues at its current size.
+When even the initial buffers are unavailable, new connections wait for space.
+The OS backlog and client timeouts limit how long requests can wait. A client
+that sends no initial byte for ten seconds releases its slot. Socket memory,
+request headers and protocol state are separate from this budget.
+The control API's
 log, routing-log and event rings and the TUN flow table remain bounded as documented above.
 
-When a TUN TCP transfer slows down, the core pauses reading once the queue fills
-and resumes as the receiver catches up. The default queue holds 32 chunks per
+### Tunnel traffic priority
+
+Open **Core → Connection limits → Advanced tunnel settings** and find
+**Tunnel traffic priority**. Choose **Save**, then reconnect. If the controls
+are missing, update the desktop app and core together. **Restore tunnel
+defaults** resets the priority controls along with the other tunnel settings.
+
+| Control | How to choose |
+| --- | --- |
+| Priority order | Choose any of the six orders. The default is **Playback → Upload → Download**. The first ready group gets the first turn in a batch. |
+| Priority strength | **Strong** gives the first group up to four turns before the others and favors the second over the third two to one. **Moderate** gives the first group two turns and alternates the other two. **Equal turns** rotates through all three in the chosen order. |
+| Ordinary traffic turn | A waiting ordinary reply gets a turn after at most 1, 2 or **4** priority packets. Try 1 or 2 when browsing feels slow during a transfer. |
+
+For example, choose **Upload → Playback → Download** when sending large files
+while watching a video. Try **Download → Upload → Playback** for a workstation
+that mostly receives files. If the preferred activity is idle, the next one
+can use the available turns. The core continues to detect changes in traffic
+automatically. These controls apply to TUN traffic only.
+
+### TUN reply priority
+
+By default, TUN favors likely playback first, then active uploads,
+then downloads. This works automatically with both jitter settings. For
+example, when you send a large file while downloading another, acknowledgments
+for the upload get an earlier turn. Small interactive replies keep a separate
+place in the queue. The tunnel does not reserve bandwidth or cache media.
+On a saturated link, other transfers can take longer.
+
+The core measures recent TCP and UDP traffic in each direction. It halves
+the weight of older bytes every 125 ms and resets the estimate after 500 ms
+of inactivity. A direction with at least 16 KiB of weighted traffic and twice
+the volume of the other direction counts as active. A connection can switch
+from upload to download without reconnecting. This also works for encrypted
+files and does not require the file name or type.
+
+With the default settings, up to four playback packets go before a
+waiting transfer packet. When both transfer directions compete, two upload
+replies go before one download reply. A waiting ordinary packet gets a turn
+after at most four higher-priority packets. Empty queues are skipped and
+packets stay in order within a flow. These ratios describe packet order,
+not guaranteed speeds or shares of the link.
+
+When both halves of a connection are ready, the relay checks whichever of
+upload or download comes earlier in the order. A busy TCP writer gives the
+reader a turn after about 64 KiB of queued writes. When download comes
+first, a busy TCP reader yields after eight reads. The preferred UDP
+direction yields after 16 datagrams. Short requests can go immediately.
+
+For plaintext HTTP/1.0 or HTTP/1.1, the core examines at most the first 8 KiB
+of the TCP response stream for a complete 200 or 206 header block. It forwards
+bytes as they arrive, skips unrelated header values and never scans the body
+for more headers. Only the first response on a reused connection is eligible
+for this check. Header values are not logged by the classifier.
+
+| Response hint | Initial classification window up to |
+| --- | --- |
+| Video, audio, HLS or DASH content type | 2 MiB |
+| 206 with a byte range in `Content-Range` | 1 MiB |
+| Attachment, or `application/octet-stream` with a declared size of at least 128 KiB | 512 KiB |
+| Image content type | 256 KiB |
+
+An explicit file attachment uses download priority even for a video file.
+Audio, video and streaming playlists otherwise use playback priority. Images,
+generic byte ranges and binary file hints use download priority.
+The largest matching allowance applies. A declared `Content-Length` or
+valid byte range caps the allowance at the end of the response. Conflicting
+lengths disable the header hint. These are scheduling limits, not memory
+allocations. With **Adaptive** enabled, eligible TCP downloads can qualify
+for shared buffer space after 2 KiB in the sampling window instead of 4 KiB.
+The same pool limit applies. **Off** still disables borrowing.
+
+With HTTPS, including HTTP/3, the core cannot read `Content-Type` or `Range`.
+When a cached DNS name has a label such as `media`, `video` or `download`,
+TCP and UDP flows can get priority through the first 256 KiB if received
+bytes are at least eight times sent bytes. A visible HTTP response type
+takes precedence over a name. For example, a page served as `text/html`
+on a video host does not get playback priority from its hostname.
+
+At the start of a flow, the scheduler uses a name only if the session
+resolver observed it within the last 60 seconds. A stale answer returned
+when the upstream resolver is unavailable cannot grant priority. If different names shared
+the address during that time, the scheduler ignores the name until the
+conflict expires. The session map holds up to 4,096 addresses. It removes
+older entries in batches when full. Scheduling does not issue extra DNS
+queries or select a route.
+
+| TUN path | Which answers can inform scheduling |
+| --- | --- |
+| Windows | Successful queries through the local DNS listener on port 53. |
+| Linux | Queries reaching the tunnel resolver, regardless of which system resolver manager the distribution uses. |
+| macOS helper | Queries reaching the helper session's local resolver. |
+| macOS Network Extension | Successful A and AAAA answers queued for the extension through its IPv4 UDP DNS listener. A new session starts with an empty map. |
+
+An application can reuse an address from before the tunnel started, connect
+by IP or use its own encrypted resolver. In those cases a name may be
+unavailable. The core can still use recent traffic direction, timing and
+visible HTTP response headers. A missing name alone does not mean the
+tunnel failed.
+
+At the start of a burst, short replies can use the ordinary queue while
+growing transfers get download priority through the first 64 KiB. If at least
+32 KiB arrived before a pause of at least 80 ms and under 15 seconds, the next burst
+gets priority for up to 2 MiB. A short outgoing request during a continuous
+download can also start this window, for example when you seek in a video.
+Adaptive mode raises the minimum pause to as much as 160 ms when TCP or UDP
+arrivals are uneven, so ordinary variation is less likely to trigger a new segment.
+The tunnel schedules whole connections. It cannot move a new video segment
+ahead of earlier bytes on the same TCP stream. These signals can indicate segmented playback.
+Other transfers with similar timing and byte counts can match too.
+After a temporary hint expires, recent transfer activity still counts.
+
+### TUN queues under load
+
+If the tunnel writer falls behind, the shared UDP reply queue holds 256 packets.
+Each blocked association can hold one more packet while it waits for space.
+The upload side can still forward acknowledgments. Prolonged congestion can
+still cause losses upstream. Closing the tunnel discards pending replies.
+
+TUN TCP downloads start with a 2 KiB read buffer. Two consecutive full reads
+double the next read size, up to 8 KiB. After eight small reads (1 KiB or less)
+or five seconds waiting for data, the buffer returns to 2 KiB. Receiving
+4 KiB within 40 ms lets a full download queue borrow extra space for 150 ms
+when the shared buffer is enabled. Each qualifying burst renews that window.
+Fixed thresholds allow up to one extra queue depth. Adaptive mode tracks
+changes in read wait times, excluding time spent waiting for queue space.
+It can extend the sample to 120 ms, the borrowing window to 470 ms and the
+extra depth to twice the base depth. These windows control eligibility for
+buffer space. They do not delay playback to fill a buffer. As the flow
+stabilizes the allowances fall back toward the fixed values. The shared
+budget defaults to 512 slots of 8 KiB each. Unused reservations expire
+with the window. Queued bytes keep their slots until the tunnel takes them.
+When space runs out, only that reader waits. The default base queue holds 32 chunks per
 direction (up to 16 KiB each for uploads and 8 KiB for downloads). The bridge
+combines already queued upload data into writes of up to 16 KiB. When a full
+upload queue drains, the tunnel can resume forwarding before its next timer tick.
+The bridge
 keeps at most one partial download chunk outside those queues. These limits cover
 queued data only. Total memory also depends on the number of open connections,
 socket buffers and the selected protocol.
 
 The shared data-plane limits are the same on Windows, Linux and macOS. TUN TCP termination
-caps active flows at `NetstackConfig::max_flows` (default 1024) with fixed per-direction
-socket buffers (`tcp_buffer`, default 64 KiB); the UDP relay shares that flow limit and
-evicts least-recently-seen associations while expiring idle ones after 60 seconds. The
+uses the configured ring size (default 64 KiB per direction) for the normal
+flow budget (default 1024). An extra 25% of TCP flows can start with rings of
+up to 16 KiB per direction. At saturation the client can retry its SYN when
+space opens. The UDP relay normally uses the original flow limit and
+expires ordinary idle associations after 60 seconds by default. Both protocols have
+a bounded [Gaming reserve](#how-priority-works) for identified owners. The
 loopback DNS resolver allows at most 64 in-flight queries across UDP and TCP and 64 live
 TCP connections, returning SERVFAIL on query overload and applying accept backpressure on
 TCP; IPv4 DNS over the Network Extension path is separately capped at 32 in-flight queries.
@@ -1032,6 +1856,41 @@ Earlier 384-flow batches stayed around 16-18 MB, keeping the core well below the
 target during proxy use.
 
 ## Desktop webview memory and polling hygiene
+
+On Windows and Linux, **Settings → Window and tray → Start minimized to tray**
+keeps the webview unloaded on the next launch. The tray and core start as usual.
+Open the app from the tray to load the interface. If the tray cannot start, the
+window opens automatically. Once you have opened it, **Close to tray** hides the
+window and leaves its webview loaded. On macOS, **Start minimized to tray** starts
+with the window hidden while WebKit loads.
+
+On macOS, open **Settings → Window and tray → Show in Dock**, choose an option
+and save your settings. **Always** keeps the standard Dock icon.
+**Only when the window is visible** hides it when you minimize or hide the
+window. Switching to another app leaves the icon in place. **Never** keeps the
+icon hidden even with the window open. Hiding the icon also removes ordonnanz
+from Command-Tab. Click the menu bar icon to bring the window back. If the menu
+bar icon is unavailable, ordonnanz keeps the Dock icon visible.
+
+To keep the app running when you click the red close button, enable **Close to
+tray** separately. The Dock setting does not change the VPN or quit behavior.
+
+On macOS, **Settings → Window and tray → Previous Mac version** shows whether
+the installer saved an earlier app. It keeps at most one ZIP outside Applications.
+Use **Delete previous version** and confirm to free that space. This leaves your
+current app, profiles and active connection untouched.
+
+Windows and Linux have no previous-version ZIP to delete in Settings. On Windows,
+Setup checks for unused session files after a successful install. If an older
+session is still connected, leave its files in place. Setup checks again at the
+next upgrade. On Linux, use your distribution's package manager to review cached
+packages. Clearing the package cache can affect offline reinstalls.
+
+On Windows, opening the launcher again in the same session shows the existing
+window. This also opens the first window of an app that started in the tray.
+WebView2 on Windows and WebKit on Linux and macOS can run several processes
+for one open interface. Use **System → Monitoring** to check how much memory
+the application and its background core are using.
 
 The React webview keeps theme context setters stable (`useCallback`) so the App settings
 effect cannot re-fetch and re-render in a loop. Periodic polling in the shell and screens

@@ -7,7 +7,8 @@ an authorized distributor and follow the [signature verification instructions](r
 
 ## Complete desktop installers
 
-Disconnect first and quit the desktop before a manual installation. Each package
+For an existing installation with an active session, use [Live Update](desktop-distribution.md#live-update).
+On macOS and Linux, disconnect and quit before manual installation. Each package
 includes the desktop, command line, daemon, network helper, server and MCP tools.
 Only the network helper needs elevated privileges. Installation leaves the server
 off and does not connect a VPN. Open the desktop as your usual user and import a
@@ -15,10 +16,10 @@ profile when you are ready.
 
 | System | Installation | What to expect |
 | --- | --- | --- |
-| Windows | Run the setup EXE for your processor and approve the administrator prompt. | The installer registers the helper service, installs the tunnel library and adds the CLI to PATH. Open a new terminal to use it. |
+| Windows | Run the setup EXE for your processor and approve the administrator prompt. | Choose whether to add a desktop shortcut for all users. Setup waits for the helper to start. The installer registers the helper service, installs the tunnel library and adds the CLI to PATH. Open a new terminal to use it. |
 | Debian or Ubuntu with systemd | Run `sudo apt install ./package.deb` in the download directory. | The package manager installs dependencies and enables the network helper. |
 | Fedora with systemd | Run `sudo dnf install ./package.rpm` in the download directory. | The package manager installs dependencies and enables the network helper. |
-| macOS | Open the PKG and approve Installer's administrator prompt. | The app goes in Applications. A local administrator signed in at the console gets a per-user tunnel helper. Other users authorize it on first use. |
+| macOS | Open the PKG, review the **Prepare your Mac** introduction and approve Installer's administrator prompt. Follow **Ready for a profile** to open the app. | The app goes in Applications. A local administrator signed in at the console gets a per-user tunnel helper. Other users authorize it on first use. |
 
 Replace the example package name with the downloaded filename. On Linux, check
 `systemctl status ordonnanz-helper.service` if TUN is unavailable. The helper
@@ -26,6 +27,37 @@ requires `/dev/net/tun` and the first connection can prompt for authorization
 through polkit. On macOS, native VPN mode still requires system extension and VPN
 approval. After an upgrade, restart the computer once disconnected to load the
 new helper if the previous one was running.
+
+For an active desktop TUN, use **Install and restart** in the app. It checks a
+temporary worker before installing and keeps existing connections on their original
+worker. See [Live Update](desktop-distribution.md#live-update) for supported packages,
+first-time setup and [same-version development builds](desktop-distribution.md#live-updates-during-development).
+In interactive Windows setup, save your edits first. Setup closes an idle desktop
+and core and opens the app again after installation.
+
+Live Update is automatic for supported active tunnels. The new core takes
+new connections after a health check. Existing connections stay on their
+original core until they close. The old transport process then exits.
+A long-lived connection can keep it running.
+
+**Tunnel session** holds the adapter, DNS, routes and connection state.
+It and the network helper stay running across an update. A session started
+before this feature was installed may still show an old daemon image until
+its next normal restart. If Windows setup finds a VPN that is still connecting,
+it gives the attempt a few seconds to finish. If it is still connecting,
+setup cancels the attempt, installs the update, opens ordonnanz and retries
+the same profile. If the last connection attempt failed, setup asks the core to finish
+cleaning up before it replaces files and retries that profile. The VPN is unavailable until
+the new attempt connects.
+
+See [local desktop upgrade verification](release.md#local-desktop-upgrade-verification)
+for the checks performed on macOS and Windows ARM64.
+
+On Windows, start the first setup from the account that will use the desktop
+and approve the administrator prompt. Setup needs that account to assign
+access to the network helper. An upgrade keeps the existing helper owner,
+including when Windows runs the upgrade as `SYSTEM`. Setup stops before
+replacing files if it cannot identify a desktop user.
 
 ## From source
 
@@ -144,3 +176,20 @@ OpenWrt 25.12+ uses the `packaging/openwrt/` feed package (`Makefile`, procd
 musl-only; `cargo check -p ordonnanz-platform --target x86_64-unknown-linux-musl` and
 `--target aarch64-unknown-linux-musl` verify the platform crate cross-compiles, and
 `tests/e2e/openwrt.sh` verifies the netifd/procd contract.
+
+## Linux first-install assistant
+
+From a trusted source checkout on Linux with Python 3.10 or later, run
+`python3 packaging/linux/install.py --detect`. This offline check shows the CPU,
+package type and package manager without downloading or installing anything.
+
+The assistant selects DEB for Debian and Ubuntu, RPM with DNF for Fedora and
+RHEL, or RPM with Zypper for openSUSE. It also checks distribution ancestry.
+Only x86_64 and ARM64 are supported. Detection alone does not establish that
+a package is available or its dependencies can be installed.
+
+Remote installation needs a configured [signed feed](desktop-distribution.md#linux-first-install-feed).
+Until your distributor provides the feed and an independently trusted key,
+use the local package instructions above. Run the assistant as your usual
+user. After verification you can approve or decline installation. Only the
+package manager requests administrator access. Use Live Update for upgrades.

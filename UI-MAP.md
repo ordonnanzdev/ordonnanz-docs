@@ -15,7 +15,7 @@ daemon APIs and tests, as implemented in the current source.
 
 ## Shell, routes and cross-cutting behavior
 
-### Screen inventory (12 screens, 4 navigation groups)
+### Screen inventory (13 screens, 4 navigation groups)
 
 | Group | Screen | Hash route | Source |
 | --- | --- | --- | --- |
@@ -28,6 +28,7 @@ daemon APIs and tests, as implemented in the current source.
 | System | Core | `#/core` | `screens/CoreScreen.tsx` |
 | System | Logs & events | `#/logs` | `screens/LogsScreen.tsx` |
 | System | Monitoring | `#/monitoring` | `screens/MonitoringScreen.tsx` |
+| System | Optimizer | `#/gaming` | `screens/GamingScreen.tsx` |
 | System | Settings | `#/settings` | `screens/SettingsScreen.tsx` |
 | System | Permissions | `#/onboarding` | `screens/PermissionsScreen.tsx` |
 | System | Diagnostics | `#/diagnostics` | `screens/DiagnosticsScreen.tsx` |
@@ -102,8 +103,13 @@ truthful status/traffic/backend readiness, and run connection tests.
   come from capability flags, native setup status or session availability.
   Mode selection updates settings (`PUT /v1/settings`) when allowed.
 - Connect/Disconnect action with confirmation when system proxy is active.
+- **Emergency recovery** is available during **Disconnecting** and all other
+  connection phases. The button shows **Recovering…** while recovery runs.
 - **Test** shows the profile test URL and TCP ping and HTTP results. **Advanced ·
   Connection tests** exposes URL/Ping, TCP and UDP speed tests, and DNS checks.
+  The latest results are available when you return to Connection. **Clear profile
+  test** clears the profile result. Advanced results can be cleared individually
+  or together.
 - Traffic shows proxy and direct traffic separately alongside session and lifetime
   totals. Mode and identity and Backend readiness provide further details.
 - Contextual mode tips (dismissed per tip ID in local storage/daemon settings).
@@ -112,7 +118,8 @@ truthful status/traffic/backend readiness, and run connection tests.
 
 **API calls:** `GET /v1/status`, `GET /v1/profiles`, `GET /v1/proxy`,
 `GET /v1/settings`, `GET /v1/settings/capabilities`, `POST /v1/up`,
-`POST /v1/down`; test jobs via `/v1/tests` (`GET`, `POST`, `/v1/tests/{id}`,
+`POST /v1/down`. Emergency recovery uses the desktop host's `daemon_recover`
+command. Test jobs use `/v1/tests` (`GET`, `POST`, `/v1/tests/{id}`,
 `POST /v1/tests/{id}/cancel`).
 
 **Tests:** `ConnectionScreen.test.tsx`, `connectionTests` (used by screen
@@ -122,7 +129,8 @@ tests), `App.test.tsx`, `workflow.test.tsx`, `shortcuts.test.tsx`.
 
 ## Profiles — `#/profiles`
 
-**Sources:** `screens/ProfilesScreen.tsx`, `ProfileEditorDialog.tsx`,
+**Sources:** `screens/ProfilesScreen.tsx`, `screens/ProfilesTable.tsx`,
+`screens/ProfileTestsDialog.tsx`, `profileTests.ts`, `ProfileEditorDialog.tsx`,
 `ProfileConfigForm.tsx`, `SubscriptionsPanel.tsx`, `ClientImportPanel.tsx`,
 `share.tsx`.
 **Purpose:** manage profiles, groups, share-link/config import/export, the
@@ -144,7 +152,11 @@ in-page profile editor, subscription feeds and imports from other clients.
   its subscription link.
 - **Test profiles** opens the group test dialog. It supports URL, ping, their
   combined check, DNS with an optional resolver, and **Test all**, which adds
-  TCP and UDP tests.
+  TCP and UDP tests. **Test profile** opens the same controls for one row.
+  Starting closes the dialog and continues the tests across page changes.
+  The **Test result** column reports queued, running and finished states and
+  opens details. **Cancel tests** stops the batch. **Clear test result** clears
+  a finished row, and the toolbar can clear finished results in the current view.
 - **Import from other VPN apps** opens a dialog listing installed sources,
   available profiles and import results.
 
@@ -169,9 +181,10 @@ to a local group, discard/delete confirmation, and subscription settings.
 `/v1/profiles/{name}/export?format=link|config`; `/v1/subscriptions`,
 `/v1/subscriptions/{name}/update|cancel`, `DELETE /v1/subscriptions/{name}`;
 `/v1/import/sources`, `/v1/import/clients`; also `GET /v1/status`,
-`GET /v1/traffic/usage`.
+`GET /v1/traffic/usage`; `POST /v1/tests`, `GET /v1/tests/{id}`,
+`POST /v1/tests/{id}/cancel`.
 
-**Tests:** `ProfilesScreen.test.tsx`, `ProfileEditorDialog.test.tsx`,
+**Tests:** `ProfilesScreen.test.tsx`, `profileTests.test.tsx`, `ProfileEditorDialog.test.tsx`,
 `SubscriptionsPanel.test.tsx`, `ClientImportPanel.test.tsx`, `share.test.tsx`,
 `profileConfig.test.ts`.
 
@@ -223,6 +236,9 @@ summaries, traffic, per-app usage, active and recent/blocked flows.
   decision, app/attribution, bytes, duration.
 - Recent closed and blocked flows table with close reason; zero-byte blocked
   records are shown as recent, not active.
+- Recommendations at the bottom use the unfiltered snapshot. Direct advice
+  requires a recognized app or update destination, a flow started within five
+  minutes and data in both directions. Paused and stale views suppress advice.
 - Query param `?q=` initializes the search filter; deep links and Routing System
   can jump here with a prefill.
 
@@ -237,6 +253,7 @@ summaries, traffic, per-app usage, active and recent/blocked flows.
 ## Routing Core — `#/routing`
 
 **Sources:** `screens/RoutingWorkspace.tsx`, `RoutingScreen.tsx`, `RoutingCoreEditor.tsx`,
+`RoutingRecommendations.tsx`, `routingRecommendations.ts`, `connectionRecommendations.ts`,
 `RoutingOutboundsTable.tsx`, `RoutingOutboundDialog.tsx`,
 `routingFieldControls.tsx`, `routingFieldHints.ts`, `routingConfig.ts`,
 `routingFlowCanvas.tsx`, `routingGraph.ts`.
@@ -248,6 +265,10 @@ final fallback, bypass lists and validation, backed by daemon generations.
 - Bypass lists panel: preset cards and custom source field; background
   download job with stage/progress/downloaded files-bytes; merges expanded
   geosite/geoip rule-sets into current document and applies when valid.
+- Recommendations beside Bypass lists show Direct and Block options. Expand
+  a row for GeoSite or GeoIP tags, domains or an observed torrent IP. Choose
+  a Linux distribution for package rules. **Add to draft** appends selections
+  to the same document shared by both editors.
 - Routing profile editor header: mode tabs **Visual** and **Advanced JSON**
   (two-way sync; switching validates JSON first); Reset routing actions (rules
   and default/full reset with confirmation dialog); Apply button.
@@ -255,7 +276,9 @@ final fallback, bypass lists and validation, backed by daemon generations.
   - Flow preview canvas. Select a node to inspect its details and open
     related actions, including rule drafts, outbounds, DNS or Connection.
   - Outbounds table: tag/type/server/port/transport/security/actions; Edit,
-    Test (live reachability), Remove; Add outbound.
+    Test (server TCP reachability), Clear test result, Remove and Add outbound.
+    The row and outbound editor share the latest check for the same server
+    address and port, including progress and results after navigation.
   - Outbound dialog (4 sections): 1) Where it connects (tag/type/server/port),
     2) Security and transport (TLS/REALITY fields, transport-specific fields),
     3) Routing (detour/rule action), 4) Live test with latency/status/detail and
@@ -267,16 +290,16 @@ final fallback, bypass lists and validation, backed by daemon generations.
   - Final fallback dialog and document syntax-check panel.
 - DNS tab: view or edit the local and remote choices without discarding the
   routing draft.
-- Rule summary panel (parsed from current text) and Validation panel (latest
-  daemon checker result). Apply shows Diff/confirmation dialog before commit;
-  in-memory session state preserves applied config/validation/progress across
-  page switches.
+- Rule summary panel (parsed from current text) and Validation panel.
+  **Validate route** runs a dry run in the background. Return to the same draft
+  to view the result, or select **Clear validation** to clear it. **Apply**
+  shows the confirmation dialog before activating the draft.
 
-**API calls:** `GET /v1/routing/config`, `GET /v1/routing/bypass/catalog`,
+**API calls:** `GET /v1/connections`, `GET /v1/routing/config`, `GET /v1/routing/bypass/catalog`,
 `POST /v1/routing/bypass/jobs`, `GET /v1/routing/bypass/jobs/{id}`,
 `POST /v1/outbounds/test`, `POST /v1/apply` (dry-run/commit).
 
-**Tests:** `RoutingScreen.test.tsx`, `RoutingOutboundDialog.test.tsx`,
+**Tests:** `RoutingScreen.test.tsx`, `routingRecommendations.test.ts`, `RoutingOutboundDialog.test.tsx`,
 `routingConfig.test.ts`, `routingFieldHints.test.ts`, `flowSearch.test.ts`.
 
 ---
@@ -323,12 +346,16 @@ the active routing policy.
 
 - **Connection tests** offers URL, latency, TCP ping, exit IP, TCP/UDP
   throughput, DNS, service and compound jobs. The results panel shows
-  measurements and status. Running jobs can be cancelled.
+  measurements and status. Running jobs continue during navigation and can be
+  cancelled. **Clear** hides one finished job from the desktop session view.
+  **Clear finished jobs** hides the finished rows together.
 - **Route trace** takes a destination domain or IP, TCP/UDP and port. The
   result includes matched rule or fallback, outbound, stage, generation and
   evaluated-rule details. It does not send traffic to the target.
-- Inputs and results stay in place when switching tabs. Page shortcuts target
-  the active tab. Use `#/network-testing?tab=route` to open Route trace directly.
+- Route trace runs during navigation and restores the last submitted inputs
+  and outcome when you return. **Clear trace** clears the result and keeps the
+  inputs. Page shortcuts target the active tab. Use `#/network-testing?tab=route`
+  to open Route trace directly.
 
 **API calls:** `GET /v1/tests`, `POST /v1/tests`, `POST /v1/tests/{id}/cancel`;
 `GET /v1/routes/trace?target=…&network=…&port=…`.
@@ -352,15 +379,22 @@ runtime, flush cache, and browse resolver catalog entries.
 - Active DNS pipeline: mode/final server/cache entries/generation, configured
   servers table (tag, role, protocol/address, detour), empty state when no
   resolvers configured; Flush cache action with dropped-entry notice.
-- Resolve a name: domain input (validation: non-empty, ≤253, no whitespace),
-  record type A/AAAA, Query; result shows status/answers/source/server/detail.
+- **Test sites** accepts multiple domains and an A or AAAA record type. Each
+  result shows the answers, routing decision, resolver, network path and
+  latency. The batch runs during navigation and **Clear site results** clears
+  the displayed results.
+- **Check public resolvers** probes encrypted resolver reachability when the
+  active profile needs encrypted DNS. Its results are scoped to the DNS
+  configuration generation. **Clear resolver results** clears the display and
+  a manual check can start a fresh run.
 - Resolver catalog panel: role filter, country ISO filter, search (operator/
   ASN/id), table. In the current desktop host no catalog data source is wired
   (props default empty), so it renders the empty state unless catalog data is
   supplied by a host/test; the CLI/server-side catalog remains in
   `ordonnanz dns` / control plane docs.
 
-**API calls:** `GET /v1/dns`, `POST /v1/dns/query`, `POST /v1/dns/flush`.
+**API calls:** `GET /v1/dns`, `POST /v1/dns/query`, `POST /v1/dns/probe`,
+`POST /v1/dns/flush`, `POST /v1/dns/preferences`.
 
 **Tests:** `DnsScreen.test.tsx`.
 
@@ -430,6 +464,31 @@ ordonnanz components.
 
 ---
 
+## Optimizer — `#/gaming`
+
+`screens/GamingScreen.tsx` shows recognized titles and their live flows.
+`GamingCombo.tsx` handles searchable title and region choices.
+`GamingServices.tsx` displays separate service endpoints, path results and
+actions for each address.
+
+- `GET /v1/gaming` reports the session, preset, title groups, flow sources, scheduling hints and preferences.
+  `PUT /v1/gaming` saves a preset, updates priority, saves a title or changes one service route.
+  A separate PUT with `load_geo` set to a supported title ID requests missing
+  browser detection lists. The daemon returns `geo_tags` per title, `geo_match`
+  per flow and `geo_loaded`, `geo_loading` and `geo_error` in the status.
+  The Windows download filter appears on Windows only.
+- **Test latency** creates a job at `POST /v1/tests` and polls
+  `GET /v1/tests/{id}`. With `service_keepalive`, the screen requests
+  `gaming_latency` and uses `reused_connection` to label the result.
+  A tunnel change clears displayed timings and invalidates pending results.
+- **Compare with direct** contacts a host outside the tunnel. **Use direct**
+  requires a separate action. **Remove direct route** affects new connections.
+
+See [Service routes](book/src/desktop.md#service-routes) and
+`screens/GamingScreen.test.tsx`.
+
+---
+
 ## Settings — `#/settings`
 
 **Source:** `ui/desktop/src/screens/SettingsScreen.tsx`,
@@ -475,6 +534,23 @@ commands where applicable.
 `a11y.test.tsx`.
 
 ---
+
+## First-run setup dialog
+
+`ui/desktop/src/screens/OnboardingWizard.tsx` opens on first launch and from
+**Settings → Onboarding**. The Permissions page also offers **Start guided
+onboarding**. The dialog has two paths.
+
+- **Use** followed by the mode name rechecks the selection and goes directly
+  to the summary. A supported saved mode takes priority. If the saved mode
+  changed or the selection became unavailable, choose **Refresh setup**.
+- **Review options** opens readiness checks and the manual mode picker.
+  **Save mode and continue** uses the same checks as quick setup.
+
+Both paths read current settings before writing a changed mode. Neither starts
+a VPN. The local completion or skip state lives in `ui/desktop/src/onboarding.ts`.
+See `ui/desktop/src/onboarding.test.tsx` for fallback, stale selection and
+platform visibility checks.
 
 ## Permissions — `#/onboarding`
 

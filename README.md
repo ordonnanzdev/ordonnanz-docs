@@ -49,6 +49,7 @@ verification details.
 | Question | Read |
 | --- | --- |
 | What is this project and how do I run the first check? | [`README.md`](../README.md), [Introduction](book/src/introduction.md), [Quick start](book/src/quick-start.md) |
+| How do I install the desktop, choose a connection mode or update an active tunnel? | [Desktop installers](book/src/install.md#complete-desktop-installers), [Linux package detection](book/src/install.md#linux-first-install-assistant), [First session](book/src/first-session.md), [Live Update](book/src/desktop-distribution.md#live-update) |
 | What is implemented from infrastructure to UI, and in which files? | [Implementation map](IMPLEMENTATION.md) |
 | How does startup, import, connect, traffic, DNS, teardown or the server API flow end to end? | [End-to-end flows](FLOWS.md) |
 | Why is there an own Rust core? Why not embed/link an existing core? What does compatibility mean and what are its limits? | [Compatibility and core choices](COMPATIBILITY.md) |
@@ -57,7 +58,12 @@ verification details.
 | How do I configure/check a profile, route a flow or read diagnostics? | [Configuration](book/src/configuration.md), [Diagnostics](book/src/diagnostics.md), [Routing and DNS](book/src/routing-and-dns.md) |
 | How do I run the server, API, panel, backups and packages? | [Operations](book/src/operations.md), [Install](book/src/install.md), [Desktop distribution](book/src/desktop-distribution.md) |
 | How do the platform integrations work on macOS/Linux/Windows/OpenWrt? | [Architecture](book/src/architecture.md), [Desktop distribution](book/src/desktop-distribution.md), [Linux spec](specs/tun-transparency/specs.md), [Windows spec](specs/windows-support/specs.md) |
-| How do mobile, editors, MCP agents and gaming features work? | [Mobile bindings](book/src/mobile.md), [Editors](book/src/editors.md), [Architecture](book/src/architecture.md), [Gaming mode](book/src/gaming.md) |
+| Why does a repeat request take less time? | [Tunnel connection reuse](book/src/desktop.md#reusing-tunnel-connections), [Timing checks](book/src/troubleshooting.md#slow-first-request-or-repeated-tls-setup), [HTTP/2 implementation](book/src/architecture.md#connection-reuse) |
+| Which games and apps can Optimizer recognize? | [Supported games](book/src/gaming.md#supported-games) and [supported applications](book/src/gaming.md#supported-applications) |
+| What do the check and pencil on an icon mean? | [Optimizer icon sources](book/src/gaming.md#icon-sources) |
+| Why does a browser connection appear under an app? | [App and Web detection](book/src/gaming.md#desktop-game-detection) and [optional GeoSite and GeoIP lists](book/src/gaming.md#browser-detection-lists) |
+| Can I route a download separately from a game? | [Gaming on desktop](book/src/gaming.md#desktop-workflow), [Service routes and privacy](book/src/desktop.md#service-routes) |
+| How do mobile, editors, MCP agents and gaming features work? | [Mobile bindings](book/src/mobile.md), [Editors](book/src/editors.md), [Architecture](book/src/architecture.md), [Optimizer and Gaming](book/src/gaming.md) |
 | What is planned, deferred or environment-gated? | [Decisions: open/deferred](DECISIONS.md#open-deferred-or-gated-decisions), [Specs](#specs-task-ledgers-and-research-dossier), [Release process](book/src/release.md), [`tests/e2e/README.md`](../tests/e2e/README.md), [`tests/conformance/README.md`](../tests/conformance/README.md) |
 
 ## Documentation map
@@ -86,7 +92,7 @@ Start at [`book/src/SUMMARY.md`](book/src/SUMMARY.md) or
 - [Desktop client](book/src/desktop.md),
   [Desktop distribution and signing](book/src/desktop-distribution.md),
   [Design tokens and theme packs](book/src/design-tokens.md)
-- [Gaming mode](book/src/gaming.md), [Mobile bindings](book/src/mobile.md),
+- [Optimizer and Gaming](book/src/gaming.md), [Mobile bindings](book/src/mobile.md),
   [QUIC transport](book/src/quic.md), [Editors](book/src/editors.md)
 - [Architecture](book/src/architecture.md)
 

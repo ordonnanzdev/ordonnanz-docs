@@ -13,14 +13,17 @@ The macOS app includes the CLI, daemon, network helper, server and MCP tools
 under `Contents/MacOS`. After building and signing the app, run
 `make -f packaging/macos/Makefile` from the workspace root to create
 `target/release/bundle/ordonnanz-<version>.pkg`. The build verifies the app,
-expands the package and compares the helper and installation script. The PKG
+builds a distribution archive with welcome and conclusion pages, expands
+`desktop.pkg` inside it and compares the helper, installation script and
+page resources. The PKG
 still needs installer signing and notarization before distribution.
 
 For Linux, run `cargo tauri build --bundles deb,rpm` from
-`apps/ordonnanz-desktop` on a Linux build host. For Windows, run
-`cargo tauri build --bundles nsis` there on a matching Windows host with the
-verified tunnel DLL available. This Windows build includes the offline web
-runtime installer. The standalone NSIS build below needs an existing web runtime.
+`apps/ordonnanz-desktop` on a Linux build host. For Windows live updates, build the desktop
+with `cargo tauri build --ci --no-bundle -- --locked` in the same directory on
+Windows, then use the standalone NSIS definition below. It requires the web runtime
+on the destination machine. The separate Tauri NSIS bundle includes an offline web
+runtime installer and supports offline installation while the desktop and core are closed.
 
 Open **Core → Integrations** to select Stable or Beta and save the setting. The desktop
 checks the selected channel at startup and every 30 minutes while open when automatic checks
@@ -37,14 +40,65 @@ Linux uses the system package tool for DEB or RPM. macOS accepts PKG or a
 verified DMG containing the app in a writable installation directory. Windows
 uses its signed installer and reopens the desktop after it finishes.
 
-On Linux and macOS, a TUN session started by this desktop can keep running
-during installation. The app tests the temporary core before switching new
-connections, then checks the installed core before switching back. Existing
-connections stay with their original core until they finish. If preparation
-fails, the app leaves the connection alone. For Windows, local or system proxy,
-native extension or previously detached sessions, save the installer and wait
-until you can disconnect. The packet owner itself continues running the old
-build until restarted. A failed installation may require manual recovery.
+### Live Update
+
+On Windows, macOS and Linux, choose **Install and restart** from the desktop
+that started the active TUN. Keep the desktop open through the authorization
+prompt. A temporary worker must pass an echo test over the configured outbound
+before installation starts. New connections then use that worker. After installation
+the desktop checks the installed versions and the daemon repeats the echo test
+through the new worker. Existing TCP connections and UDP associations keep their
+original worker until they close. The packet owner keeps the TUN, DNS and routes.
+
+Windows requires the signed Live Update setup EXE. An older EXE or MSI cannot
+perform a connected update. On Linux, check that the previous RPM has no helper
+restart hook. For a local or system proxy, a native extension or a desktop that
+has only attached to a previous session, save the installer and wait until you can
+disconnect. Interactive Windows setup starts a handoff automatically. If the
+VPN is still connecting after a short wait, setup cancels that attempt before
+replacing the files and reconnects with the same profile after restarting the app.
+The desktop verifies the session image against the installed daemon before
+starting it. This process owns packet handling. The first transport worker
+and its successors run separately. A retiring worker exits when its last
+flow closes. The session host and helper load updates at their next restart.
+Other saved packages require the updater to coordinate it.
+
+If preparation fails, installation stops. If installation or the new worker fails,
+the updater requests a return to the previous worker. An abandoned transaction
+expires after 15 minutes. On cancellation, connections already using the
+temporary worker can finish before that worker exits. If the installer lost
+its reply, wait for the pending handoff to end, then retry from the same
+desktop. Check the installed files before retrying because reverting
+traffic does not undo a completed package transaction. Restart the packet owner and
+helper after disconnecting to load changes to those processes.
+
+### Live updates during development
+
+Install a build with the `live-update` CLI and matching daemon once while disconnected.
+For later builds, use Python 3.11 or newer from the workspace root as the desktop
+user. The local installer accepts the same version again. Use only a reviewed build
+and take both SHA-256 values from the build inspection record. The daemon digest
+must cover the final packaged executable after stripping and signing.
+
+```sh
+python3 packaging/live_update.py "$PACKAGE" --version 0.1.0 \
+  --sha256 "$PACKAGE_SHA256" --daemon-sha256 "$DAEMON_SHA256"
+```
+
+Choose the macOS PKG, Windows Live Update EXE, Linux DEB or RPM, or an Arch
+`.pkg.tar.zst` for the installed layout. The Arch package updates core tools only.
+The launcher copies the current CLI before replacing files and checks the installed
+daemon digest before promotion. It leaves the desktop open. The currently running
+interface continues to show its old build until you reopen it. The launcher
+requires an active TUN and never falls back to disconnecting. A previous generation
+with open connections can delay another update. Wait for those connections to finish.
+
+The local command uses the current user's control endpoint and passes only a
+transaction ID and an action. The daemon selects its own executable. Digest checks
+identify the reviewed bytes but cannot establish who built them. The desktop feed
+continues to require a signed, newer release.
+
+### Release verification
 
 Release builds need `ORDONNANZ_UPDATE_PUBLIC_KEY` at build time. This is the
 trusted Ed25519 public key as 64 hex digits. With a key configured, Stable checks
@@ -140,12 +194,14 @@ discovers the same bundled executables in **Core → Install & PATH**.
   registers only the owned `ordonnanz-helper` Windows service through the bundled helper
   (`install --binary ... --wintun-dll ...`). Browser/UAC prompts come from Windows itself;
   no terminal window is shown.
-- **Upgrade and repair:** running the installer again stops the existing `ordonnanz` desktop
-  and daemon processes, stops and refreshes the owned helper service, replaces only the
-  installed files and leaves the helper running. A stopped or stale service is started or
-  re-registered by the next install. `ordonnanz-helper repair` restores product-owned state
-  before an uninstall or after a crash.
-- **Uninstall:** the uninstaller stops owned processes, runs helper repair/uninstall, removes
+- **Connected upgrade** uses the dedicated NSIS live mode. Setup stages files in
+  the installation directory, preserves the running service and its registered
+  owner, and rolls back replacements if a file cannot move. Locked previous
+  images can remain until reboot.
+- **Offline upgrade and repair** require the desktop and daemon to exit first.
+  Setup refreshes the owned helper service and registration. The helper repair
+  command restores product-owned state after a crash.
+- **Uninstall** requires the desktop and daemon to exit, runs helper repair and removes
   only its own `ordonnanz://` protocol key (after checking the command points into its
   install directory), removes only its own PATH entry while preserving every other entry,
   and deletes its installed files, Start Menu shortcut and uninstall registry key. It does
@@ -176,7 +232,7 @@ makensis -NOCD -DVERSION=0.1.0 -DARCH=arm64 \
 
 The standalone definition fails at compile time if any required payload file is missing.
 The Tauri Windows configuration uses the same payload layout and NSIS hooks; on Windows the
-normal `cargo tauri build` flow stages the verified Wintun DLL before bundling. Live
+normal `cargo tauri build` flow stages the verified Wintun DLL before bundling. Earlier offline
 verification on a Windows 11 build 26200 ARM64 VM with the official Wintun 0.14.1 ARM64 DLL
 (Authenticode status Valid, hash matching the manifest) passed silent install, repeated
 upgrade, upgrade while the helper service was stopped, silent uninstall and final reinstall:
@@ -394,6 +450,11 @@ the app. Open the bell in the header to find **System notifications**, then open
 Ordonnanz notifications in System Settings and check that macOS displays an alert
 when the app reports a confirmed VPN reconnection.
 
+For a local build with Vision UDP support, record the **Build** value in
+**Diagnostics**, then run [the VLESS Vision UDP profile check](desktop.md#test-vless-vision-udp).
+This profile check can run while disconnected, including on an ad-hoc local
+build. Native macOS VPN mode requires the signed Network Extension.
+
 The app and core restart separately. The macOS background agent can keep the
 previous core running when you quit the app. If DNS says the running core does
 not report resolver choices, save your work and disconnect when it is safe to do
@@ -401,12 +462,34 @@ so. Sign out of macOS, sign in again and open the updated app. This restarts the
 per-user agent and app-managed core. If you run the core as a separate service,
 update and restart it through its service manager instead.
 
-If the updated bundle fails to launch, restore the previous bundle from the backup
-location printed by `macos-setup`.
+On macOS, the installer and `macos-setup` keep one previous app as
+`~/Library/Application Support/org.ordonnanz.desktop/Previous.noindex/ordonnanz.app.zip`.
+Each successful archive replaces the older one. The ZIP stays outside Applications
+so it cannot register another copy of the widget. To remove it, open
+**Settings → Window and tray → Delete previous version** and confirm. This deletes
+only the archive. To restore it, quit the app when it is safe to disconnect, extract
+the ZIP and replace the app in Applications.
+
+The macOS disk image update path uses a temporary rollback directory outside
+Applications. During the swap, the old bundle ends in `.app.rollback`. Keeping
+a second `.app` in a hidden folder can cause the wrong widget to run. With the
+widget visible, run `python3 packaging/macos/check_widget.py` from the workspace
+as the desktop user. Compare the displayed state and traffic with the app.
+
+On Windows, the installer checks for obsolete session executables after a
+successful install. It retains the current image, running images and files
+whose names do not match their contents. An older image in use can remain
+until a later upgrade. Locked `.old` files in the installer staging directory
+can remain until Windows restarts. Let Setup manage these files.
+
+Linux upgrades use native packages. The desktop leaves cached packages and
+transaction history under the distribution's control. Neither Windows nor
+Linux creates a persistent previous-app ZIP for Settings to delete.
 
 ## In-app signing helper (user's own credentials)
 
-The local widget build checks all five App Intent identifiers before signing.
+The local widget build checks all seven App Intent identifiers, including
+`RefreshStatusIntent` and `BrowseGroupIntent`, before signing.
 An ad-hoc bundle can verify metadata locally. Live gallery and Control Center
 checks still require an installed app.
 
@@ -552,3 +635,20 @@ executed here. The provider claims the IPv6 default route; direct IPv6 TCP and U
 terminate through the shared flow loop, while unsupported IPv6 fragments and extension
 headers fail closed. IPv4/IPv6 fragmentation and multi-queue batching remain open; IPv4 DNS
 queries are intercepted through the DNS pipeline and VLESS UDP upstream.
+
+## Linux first-install feed
+
+Configure a trusted HTTPS base URL in `ORDONNANZ_UPDATE_FEED` and an
+independently verified 32-byte Ed25519 public key in hexadecimal in
+`ORDONNANZ_UPDATE_PUBLIC_KEY`. No default remote is enabled. Run
+`python3 packaging/linux/install.py` with OpenSSL 3 available.
+
+The bootstrapper appends `/<format>/stable/linux-<arch>.json` to the base,
+for example `/deb/stable/linux-aarch64.json` or
+`/rpm/stable/linux-x86_64.json`. Each format has its own manifest. Use
+the desktop schema 2 signing payload, a numeric three-part stable version,
+target `linux-<arch>` and a direct HTTPS artifact URL ending in the package
+extension. Redirects and query strings are rejected. Keep manifests within
+32 KiB and packages within 1 GiB. The assistant checks the manifest signature
+before downloading the package, then verifies SHA-256, architecture and
+desktop, daemon and helper paths before requesting approval.

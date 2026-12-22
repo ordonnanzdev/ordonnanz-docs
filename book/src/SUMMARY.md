@@ -15,7 +15,7 @@
 - [Design tokens](design-tokens.md)
 - [Desktop client](desktop.md)
 - [Desktop distribution](desktop-distribution.md)
-- [Gaming mode](gaming.md)
+- [Optimizer and Gaming](gaming.md)
 - [Mobile bindings](mobile.md)
 - [QUIC transport](quic.md)
 - [Architecture](architecture.md)

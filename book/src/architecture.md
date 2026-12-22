@@ -92,15 +92,43 @@ tunnel's group.
 `ordonnanz-transport::xhttp` holds the stream-one framing the REALITY profile uses.
 `XhttpConfig` normalizes the path, parses the padding range (default `100-1000`, a zero
 upper bound falls back to the default as in Xray) and resolves `auto` to `stream-one` under
-REALITY. Under REALITY/TLS the client opens stream-one over HTTP/2 with `h2`
-(`open_h2_stream_one`): the request path carries the normalized XHTTP path, `:authority`
-uses the host override or TLS/REALITY server name, headers mirror the Chrome fetch shape,
-and the upload/download bodies are HTTP/2 data streams with flow control. Plaintext
+REALITY. Under REALITY/TLS the client opens stream-one over HTTP/2 through
+`H2Session::open`. The request uses the normalized XHTTP path and derives
+`:authority` from the host override or TLS/REALITY server name. HTTP/2 flow
+control applies to the upload and download bodies. Plaintext
 non-TLS XHTTP keeps the HTTP/1.1 chunked path (`stream_one_request_head`,
 `stream_one_response_head`, `ChunkedDecoder`). `validate_stream_one_request` checks method,
 path and padding the same way the reference server does. The codec is tested against
 `tests/fixtures/xhttp/stream-one.json`; ADR-0015 records the Xray interop/live acceptance
 evidence.
+
+### Connection reuse
+
+Routing runs before `connector::connect_pooled`. For VLESS over TLS and XHTTP
+stream-one, `XhttpPool` matches the exit tag, routing generation and full
+connector configuration. The routed TUN, single-profile dialer, local proxy
+and live update worker each own their cache. One-off worker health checks
+open fresh connections. Direct, rejected and UDP flows bypass this pool.
+
+A dialer retains up to four transports for reuse. Entries stop qualifying
+30 seconds after creation. Each transport admits up to eight simultaneous
+streams for reuse, subject to a lower limit advertised by the HTTP/2 peer.
+If no matching transport has room, the connector can establish a fresh one.
+Each target gets a separate VLESS request. Active streams retain the shared
+driver after cache eviction. Retirement only affects admission of new
+streams. It does not rotate keys on an active stream. Closing one stream leaves its siblings running.
+
+The desktop [service test](desktop.md#reading-the-results) has a separate
+cache for up to four idle HTTPS connections per tunnel. It matches the
+catalogue host, connector configuration and routing generation. A fresh
+`HEAD /` request measures the current response on each run. Reuse ends after 20 seconds
+idle or 30 seconds from HTTPS setup, whichever comes first. Returning a
+connection resets only the idle timer. An in-flight test can finish within
+its timeout. The next test opens a new connection on demand with TLS session
+resumption disabled so the server certificate is verified again. If a reused request fails or stalls for
+two seconds, the daemon can retry once on a new verified connection within
+the original timeout. [Direct comparisons](desktop.md#service-routes)
+open separate connections on both paths.
 
 ## WebSocket framing
 
@@ -452,8 +480,9 @@ TLS records are covered by unit tests plus mutation-smoke/fuzz decoders.
 `ordonnanz-client-core::outbound` wires that layer onto raw-TCP VLESS streams when the
 profile flow is `xtls-rprx-vision`: the request addons advertise the flow, writes pass
 through `VisionWriter` and reads through `VisionDecoder` after the VLESS response header.
-Vision with XHTTP and Vision on UDP associations are refused fail-closed; live reference
-interop still requires the oracle run.
+Vision UDP uses a single XUDP Mux session over the Vision stream. It shares the
+client connector across platforms. Vision with XHTTP fails closed. Live reference
+interop requires the oracle run.
 
 ## mKCP framing and ARQ
 

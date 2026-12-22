@@ -221,6 +221,14 @@ verification work. For example ADR-0015 records structural parity and accepted
 ClientHello differences, and `docs/goals/connect-reality-xhttp.md` records one
 live acceptance run with its explicit limits.
 
+VLESS Vision UDP uses XUDP over raw TCP to a server that supports it. The
+reference suite verified client-to-server UDP round trips over authenticated
+TLS on macOS ARM64. The daemon also passed compile checks for Windows MSVC
+and Linux glibc and musl on x64 and ARM64. Native Windows TUN and
+per-distribution Linux installation were outside this verification.
+See [profile settings](book/src/configuration.md#importing-share-links)
+and [the desktop test](book/src/desktop.md#test-vless-vision-udp).
+
 ### 3. Platform behaviour
 
 Platform compatibility is about truthful, equivalent behavior across OS
