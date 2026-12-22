@@ -13,6 +13,13 @@ builds with `--locked`.
 `cargo xtask release --dry-run` reports every artifact consistent. The tag message is the
 CHANGELOG section for that version.
 
+## Documentation website
+
+The documentation is published at [ordonnanzdev.github.io](https://ordonnanzdev.github.io/).
+Run **Deploy documentation** in the [website repository](https://github.com/ordonnanzdev/ordonnanzdev.github.io)
+with the reviewed workspace commit. The workflow verifies the website revision
+pinned by that commit before deploying.
+
 ## Desktop release candidates
 
 Use **Actions → Desktop release candidates → Run workflow** on `main` to test
