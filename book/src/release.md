@@ -130,7 +130,15 @@ The command writes only JSON to standard output. Place the manifest under the ch
 target path described in [desktop distribution](desktop-distribution.md) when publishing to
 the approved audience. The artifact URL should identify one immutable versioned package.
 
-For private GitHub Releases, attach the manifest as `ordonnanz-update-<os>-<arch>.json`
+For the public Stable channel, set the repository build variable
+`ORDONNANZ_UPDATE_PUBLIC_KEY` to the authorized public key before building the
+installer. Leave `ORDONNANZ_UPDATE_FEED` empty to use GitHub Releases. After
+platform signing and notarization, use `sign-update` with the final installer
+and its versioned GitHub download URL. Attach the manifest as
+`ordonnanz-update-<os>-<arch>.json` beside its installer. Verify both assets in
+the draft before publishing it as the latest stable release.
+
+For snapshot-based distribution, attach the manifest as `ordonnanz-update-<os>-<arch>.json`
 and the package using its exact signed filename. The URL in the manifest must use
 `<feed>/packages/<version>/<filename>`. From the distribution host, prepare a snapshot
 for one channel and target using a GitHub CLI installation and an

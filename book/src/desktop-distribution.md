@@ -46,14 +46,21 @@ native extension or previously detached sessions, save the installer and wait
 until you can disconnect. The packet owner itself continues running the old
 build until restarted. A failed installation may require manual recovery.
 
-Release builds need `ORDONNANZ_UPDATE_FEED` (an HTTPS base URL) and
-`ORDONNANZ_UPDATE_PUBLIC_KEY` (the trusted Ed25519 public key as 64 hex digits) at build time.
-The host fetches `<base>/<channel>/<os>-<arch>.json`, accepts up to 32 KiB of JSON, and
-verifies the manifest before showing the release. The OS and architecture components use
-Rust's target names, for example `macos-aarch64` or `windows-x86_64`. A build without feed
-configuration performs no network check. The package endpoint must serve a direct HTTPS
-response up to 1 GiB. For a live local proxy connection, checks and downloads use the
-daemon's loopback listener. A failed request through that listener is reported in the app.
+Release builds need `ORDONNANZ_UPDATE_PUBLIC_KEY` at build time. This is the
+trusted Ed25519 public key as 64 hex digits. With a key configured, Stable checks
+the latest public Ordonnanz GitHub release for
+`ordonnanz-update-<os>-<arch>.json`. Its signed manifest points to an immutable
+installer asset from the same release. The app verifies the manifest, compares
+its version with the running version, and checks the installer digest before
+handing the package to the native installer.
+
+Set `ORDONNANZ_UPDATE_FEED` to an HTTPS snapshot root for a custom distribution
+or the Beta channel. The app then reads `<base>/<channel>/<os>-<arch>.json`, and
+the package endpoint serves a direct HTTPS response. Target names use Rust's
+OS and architecture strings, such as `macos-aarch64` or `windows-x86_64`.
+Manifests are limited to 32 KiB and packages to 1 GiB. Without a trusted key,
+the app makes no update request. For a live local proxy connection, requests
+use the daemon's loopback listener. A failed proxy request is reported in the app.
 
 Schema 2 signs the UTF-8 byte sequence `schema=2\nversion=<version>\nchannel=<channel>\ntarget=<os>-<arch>\nurl=<url>\nsha256=<hex>\nnotes=<notes>`.
 Here `\n` means a single LF. After `notes=`, the payload ends with the notes exactly as
