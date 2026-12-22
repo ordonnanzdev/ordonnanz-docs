@@ -3,7 +3,7 @@
 Already have a desktop build? Go to [Your first desktop session](first-session.md).
 A packaging definition describes how a build is made. Check that a release exists
 for your operating system and CPU before looking for an installer. Obtain it from
-an authorized distributor and follow the [signature verification instructions](release.md#signing).
+an authorized distributor.
 
 ## Complete desktop installers
 
@@ -61,27 +61,9 @@ replacing files if it cannot identify a desktop user.
 
 ## Install on macOS
 
-1. Open **About This Mac**. Choose the Apple silicon PKG for an Apple chip
-   or the Intel PKG for an Intel processor.
-2. In the download folder, run the commands below with the downloaded filename.
-   Compare the SHA-256 digest with the published value and check that macOS
-   reports a trusted installer signature. Also follow the
-   [release signature verification instructions](release.md#signing).
-3. Open the PKG and read **Prepare your Mac**. Approve the administrator
-   prompt to set up the network helper. Open **Ordonnanz** from
-   **Applications**, then follow [the first-session guide](first-session.md).
-   Native VPN mode also needs the macOS permission prompts shown by the app.
-
-```bash
-shasum -a 256 ./package.pkg
-pkgutil --check-signature ./package.pkg
-```
-
-If verification fails or macOS cannot verify a downloaded release, stop
-before opening the installer. See
-[Apple's guidance for downloaded software](https://support.apple.com/en-us/102445).
-For a trusted unsigned build you prepared locally, use the separate
-[local setup procedure](desktop-distribution.md#local-setup-script-own-credentials-no-committed-identity).
+Follow [Install on macOS](https://ordonnanzdev.github.io/download#macos-installation)
+to choose a PKG and set up Ordonnanz. After installing, see
+[Your first desktop session](first-session.md).
 
 ## Linux package formats
 
