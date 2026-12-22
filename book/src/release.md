@@ -25,11 +25,18 @@ pinned by that commit before deploying.
 Use **Actions → Desktop release candidates → Run workflow** on `main` to test
 the pipeline without creating a tag. An existing annotated `vMAJOR.MINOR.PATCH`
 tag also starts the workflow when pushed, except for the first release as
-described below. The tag must point to a commit on
-the history of `main`. Its version must match the workspace and its message
-must contain exactly the corresponding dated changelog section, including
-the `## [MAJOR.MINOR.PATCH] - YYYY-MM-DD` heading. Keep the notes under
+described below. A push to `main` does not start candidate builds. The tag must
+point to a commit on the history of `main`. Its version must match the workspace
+and its message must contain exactly the corresponding dated changelog section,
+including the `## [MAJOR.MINOR.PATCH] - YYYY-MM-DD` heading. Keep the notes under
 Unreleased until a release has been approved.
+
+Run **Actions → Prepare build prerequisites → Run workflow** on `main` before a
+candidate build when the caches may be cold. That workflow also runs weekly and
+when dependency, toolchain or packaging inputs change on `main`. It prepares and
+caches the pinned Tauri CLI, Cargo downloads and npm dependencies for the six
+desktop runners; candidate build jobs restore those caches and install a missing
+tool only as a fallback.
 
 Before enabling the workflow, configure the workspace repository as follows.
 
@@ -43,11 +50,16 @@ Before enabling the workflow, configure the workspace repository as follows.
    Windows build needs access to the pinned tunnel library and the web runtime.
    The tunnel library must pass the digest check before the desktop build.
 
-The source job checks the ref and runs release automation tests. The verification
-job verifies the complete source checkout and component versions, tests the desktop and panel, and runs the
-strict workspace, packaging and conformance checks. Six native jobs then build
-the UI, core programs and desktop host in order. Each job inspects its packages
-and runs the release dry run against the populated build tree before uploading.
+The jobs keep prerequisites, builds and executable packages separate. The
+`source` job validates the ref, component versions and requested platform group,
+and runs the release automation tests. The `verify` job installs the pinned
+check tools, tests the installer scripts, desktop and panel, and runs the strict
+workspace, packaging and conformance checks. The native `build` jobs then
+restore the prepared prerequisite caches, build the UI, core programs and
+desktop host, and package each platform. Six native jobs build the targets in
+order, and each inspects its packages and runs the release dry run against the
+populated build tree before uploading. The `assemble` job verifies every package
+in the requested group and emits the final candidate artifact.
 
 | Host | x64 and ARM64 output per architecture |
 | --- | --- |
