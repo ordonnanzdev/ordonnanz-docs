@@ -40,7 +40,10 @@ and install a missing tool only as a fallback. The verify job builds the
 platform-independent desktop frontend once and shares it with every build job.
 macOS builds use the supported Apple Silicon `macos-15` runner for both
 architectures: Apple Silicon is native and Intel is cross-compiled with the
-`x86_64-apple-darwin` Rust target.
+`x86_64-apple-darwin` Rust target. Automated macOS candidate jobs are
+temporarily disabled while macOS packages are prepared locally; the desktop
+candidate matrix currently builds Linux and Windows only. Restore the macOS
+group and matrix entries when hosted macOS runners are available again.
 
 Before enabling the workflow, configure the workspace repository as follows.
 
@@ -60,7 +63,7 @@ and runs the release automation tests. The `verify` job installs the pinned
 check tools, tests the installer scripts, desktop and panel, and runs the strict
 workspace, packaging and conformance checks. The native `build` jobs then
 restore the prepared prerequisite caches, build the UI, core programs and
-desktop host, and package each platform. Six native jobs build the targets in
+desktop host, and package each platform. The native jobs build the targets in
 order, and each inspects its packages and runs the release dry run against the
 populated build tree before uploading. The `assemble` job verifies every package
 in the requested group and emits the final candidate artifact.
@@ -68,7 +71,7 @@ in the requested group and emits the final candidate artifact.
 | Host | x64 and ARM64 output per architecture |
 | --- | --- |
 | Windows | Dedicated Live Update NSIS setup EXE, requires an installed web runtime |
-| macOS | PKG with locally signed app, cross-compiled Intel on Apple Silicon |
+| macOS (temporarily built locally) | PKG with locally signed app, cross-compiled Intel on Apple Silicon |
 | Ubuntu | DEB, RPM and portable AppImage |
 
 The Windows job tests replacement and rollback with synthetic files, builds
@@ -79,10 +82,11 @@ on both workers, and check cancellation and failed promotion. A loopback worker
 test alone cannot verify the native installer or tunnel.
 
 Download the final `ordonnanz-v<version>-<commit>-unsigned` Actions artifact
-within seven days. It appears only after all six jobs pass. It contains ten
-installers, `manifest.json` with the source commit, sizes and digests, and
-`SHA256SUMS`. Run `sha256sum --check SHA256SUMS` from the extracted directory
-on Linux. A missing file, an unexpected file or a changed digest stops assembly.
+within seven days. It appears only after all jobs pass. With macOS temporarily
+disabled it contains eight installers, `manifest.json` with the source commit,
+sizes and digests, and `SHA256SUMS`. Run `sha256sum --check SHA256SUMS` from the
+extracted directory on Linux. A missing file, an unexpected file or a changed
+digest stops assembly.
 Individual job artifacts are intermediate results.
 
 These unsigned files are for verification only. Public repository artifacts can
