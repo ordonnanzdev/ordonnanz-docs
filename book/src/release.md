@@ -24,7 +24,8 @@ pinned by that commit before deploying.
 
 Use **Actions → Desktop release candidates → Run workflow** on `main` to test
 the pipeline without creating a tag. An existing annotated `vMAJOR.MINOR.PATCH`
-tag also starts the workflow when pushed. The tag must point to a commit on
+tag also starts the workflow when pushed, except for the first release as
+described below. The tag must point to a commit on
 the history of `main`. Its version must match the workspace and its message
 must contain exactly the corresponding dated changelog section, including
 the `## [MAJOR.MINOR.PATCH] - YYYY-MM-DD` heading. Keep the notes under
@@ -103,6 +104,15 @@ NixOS uses the flake definition. OpenWrt uses a separate SDK and architecture-sp
 package feed. The hosted workflow checks OpenWrt integration scripts. Downloadable Nix
 closures and OpenWrt router packages require their own builds. The Alpine APK is a Linux
 package. The release workflow has no Android installer job.
+
+## First release v0.1.0
+
+Run both candidate workflows manually against the same reviewed revision before
+creating the tag. Publish the approved packages for manual download from GitHub
+Releases with SHA-256 checksums. This release has no publisher signature and
+includes no auto-update manifests. The desktop updater continues to require
+signed update manifests. Record the installer verification results and any
+platform limitations in the release notes.
 
 ## Local desktop upgrade verification
 
