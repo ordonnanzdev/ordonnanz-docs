@@ -17,7 +17,8 @@ The home page includes a silent desktop preview with a simulated connection.
 Choose **Download** to check the latest stable installers listed when the site
 was built. Select the package for your operating system and processor. The
 [installation guide](install.md) explains the permissions each package needs.
-If a package is missing, check GitHub Releases for updates.
+Installed apps check this site for signed updates and hand verified packages to
+your operating system's installer. If a package is missing, check GitHub Releases.
 
 ## What exists today
 

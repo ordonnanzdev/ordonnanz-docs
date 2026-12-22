@@ -136,7 +136,9 @@ in [DECISIONS.md](DECISIONS.md). Records:
   [0021 native macOS surfaces](../spec/adr/0021-native-macos-surfaces.md),
   [0022 native macOS profile](../spec/adr/0022-native-macos-profile.md),
   [0023 Linux distribution integration](../spec/adr/0023-linux-distribution-integration.md),
-  [0024 Windows platform integration](../spec/adr/0024-windows-platform-integration.md)
+  [0024 Windows platform integration](../spec/adr/0024-windows-platform-integration.md),
+  [0030 Portable AppImage candidate](../spec/adr/0030-portable-appimage-candidate.md),
+  [0031 Download-page update feed](../spec/adr/0031-download-page-update-feed.md)
 
 ### Diagrams and generated contracts
 

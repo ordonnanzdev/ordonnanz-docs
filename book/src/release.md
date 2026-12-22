@@ -34,9 +34,13 @@ Unreleased until a release has been approved.
 Run **Actions → Prepare build prerequisites → Run workflow** on `main` before a
 candidate build when the caches may be cold. That workflow also runs weekly and
 when dependency, toolchain or packaging inputs change on `main`. It prepares and
-caches the pinned Tauri CLI, Cargo downloads and npm dependencies for the six
-desktop runners; candidate build jobs restore those caches and install a missing
-tool only as a fallback.
+caches the pinned Tauri CLI, npm dependencies and Rust build artifacts for
+the desktop runners; candidate build jobs restore those caches
+and install a missing tool only as a fallback. The verify job builds the
+platform-independent desktop frontend once and shares it with every build job.
+macOS builds use the supported Apple Silicon `macos-15` runner for both
+architectures: Apple Silicon is native and Intel is cross-compiled with the
+`x86_64-apple-darwin` Rust target.
 
 Before enabling the workflow, configure the workspace repository as follows.
 
@@ -64,8 +68,8 @@ in the requested group and emits the final candidate artifact.
 | Host | x64 and ARM64 output per architecture |
 | --- | --- |
 | Windows | Dedicated Live Update NSIS setup EXE, requires an installed web runtime |
-| macOS | PKG with locally signed app |
-| Ubuntu | DEB and RPM |
+| macOS | PKG with locally signed app, cross-compiled Intel on Apple Silicon |
+| Ubuntu | DEB, RPM and portable AppImage |
 
 The Windows job tests replacement and rollback with synthetic files, builds
 `packaging/windows/installer.nsi` and checks for the embedded live swap script.
@@ -75,7 +79,7 @@ on both workers, and check cancellation and failed promotion. A loopback worker
 test alone cannot verify the native installer or tunnel.
 
 Download the final `ordonnanz-v<version>-<commit>-unsigned` Actions artifact
-within seven days. It appears only after all six jobs pass. It contains eight
+within seven days. It appears only after all six jobs pass. It contains ten
 installers, `manifest.json` with the source commit, sizes and digests, and
 `SHA256SUMS`. Run `sha256sum --check SHA256SUMS` from the extracted directory
 on Linux. A missing file, an unexpected file or a changed digest stops assembly.
@@ -94,7 +98,7 @@ before preparing a separately approved draft.
 Run **Native Linux release candidates** from the same commit as the desktop workflow.
 This protected GitHub Actions workflow builds the command-line tools, daemon, server,
 and network helper in the target distribution, then installs and removes the package
-inside that distribution. The dedicated desktop DEB and RPM remain in the desktop
+inside that distribution. The dedicated desktop DEB, RPM and AppImage remain in the desktop
 workflow.
 
 | Distribution used for the build | Output | Architectures |
@@ -208,13 +212,23 @@ the approved audience. The artifact URL should identify one immutable versioned 
 
 For the public Stable channel, set the repository build variable
 `ORDONNANZ_UPDATE_PUBLIC_KEY` to the authorized public key before building the
-installer. Leave `ORDONNANZ_UPDATE_FEED` empty to use GitHub Releases. After
-platform signing and notarization, use `sign-update` with the final installer
+installer. Leave `ORDONNANZ_UPDATE_FEED` empty so the app reads the signed
+manifests published under `https://ordonnanzdev.github.io/download/stable/<target>.json`.
+After platform signing and notarization, use `sign-update` with the final installer
 and its versioned GitHub download URL. Attach the manifest as
-`ordonnanz-update-<os>-<arch>.json` beside its installer. Verify both assets in
-the draft before publishing it as the latest stable release.
+`ordonnanz-update-<target>.json` beside its installer. Verify both assets in
+the draft before publishing it as the latest stable release. The Pages build copies
+those release assets into the download-page update feed. After publishing, run
+**Deploy documentation** so installed apps read the new manifests from the public
+download page.
 
-For snapshot-based distribution, attach the manifest as `ordonnanz-update-<os>-<arch>.json`
+Use format-qualified targets when a platform has more than one package format:
+`linux-x86_64-deb`, `linux-aarch64-deb`, `linux-x86_64-rpm` and
+`linux-aarch64-rpm` alongside the existing macOS, Windows, Android and legacy
+`linux-<arch>` targets. Each manifest's signed URL must end in the package
+extension matching the target format.
+
+For snapshot-based distribution, attach the manifest as `ordonnanz-update-<target>.json`
 and the package using its exact signed filename. The URL in the manifest must use
 `<feed>/packages/<version>/<filename>`. From the distribution host, prepare a snapshot
 for one channel and target using a GitHub CLI installation and an
@@ -235,7 +249,10 @@ configured private HTTPS distribution service for the approved users.
 For Android, sign the APK with the established Ordonnanz Android release key and increase
 its Android version code. Use `android-aarch64`, `android-x86_64` or `android-universal`
 when preparing the manifest. The filename and signed URL must end in `.apk`. Use the same
-target when importing the signed release from the workspace repository.
+target when importing the signed release from the workspace repository. The website
+publishes these signed manifests at `/download/stable/<target>.json` for the app's
+default update base. iOS builds, when planned, will follow App Store and TestFlight
+update distribution rather than a side-loaded installer manifest.
 
 ## Changelog
 

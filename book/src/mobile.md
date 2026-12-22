@@ -60,16 +60,22 @@ this host and are documented as a limitation rather than claimed.
 ## Android repository APK updates
 
 With a configured release feed, opening the app checks for a newer signed stable
-release. Checks repeat every 30 minutes while the app stays open. Choose **Download**
-to fetch it over your current connection. Once verified, disconnect and choose
-**Install verified APK**. Android asks for final confirmation.
+release. By default it reads `https://ordonnanzdev.github.io/download/stable/`
+using the universal manifest first and an architecture-specific manifest as fallback.
+Checks repeat every 30 minutes while the app stays open. Choose **Download** to fetch it
+over your current connection. Once verified, disconnect and choose **Install verified
+APK**. Android asks for final confirmation.
 
-Set `ORDONNANZ_UPDATE_FEED` to the HTTPS snapshot root and
-`ORDONNANZ_UPDATE_PUBLIC_KEY` to its hex Ed25519 public key at build time.
+Set `ORDONNANZ_UPDATE_FEED` to override the default download-page base, and
+`ORDONNANZ_UPDATE_PUBLIC_KEY` to the pinned hex Ed25519 public key at build time.
 Use a numeric three-part `ORDONNANZ_ANDROID_VERSION` matching the manifest
 and increment `ORDONNANZ_ANDROID_VERSION_CODE` for every upgrade.
 The universal manifest takes precedence over an architecture-specific fallback.
-Without a feed, use the manual option below.
+Without a configured public key, use the manual option below.
+
+iOS app updates, when a future iOS distribution plan exists, remain governed by the App
+Store and TestFlight; the shared signed-manifest feed does not add a side-loaded iPhone
+installer path.
 
 Use the APK from the authorized Ordonnanz repository release. Disconnect the VPN, select
 **Choose Ordonnanz update APK**, and pick the downloaded file. Android must allow installs

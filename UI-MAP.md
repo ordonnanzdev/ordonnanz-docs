@@ -50,11 +50,11 @@ sections and renders a narrow-viewport drawer below the desktop breakpoint.
   and System appearance, density, motion, transparency, font family/size, and
   sync with daemon settings. The shared stylesheet themes scrollbars and
   `color-scheme`.
-- **i18n/RTL:** `i18n.tsx` provides English/Persian dictionaries, locale
+- **i18n/RTL:** `i18n.tsx` provides the English dictionary, layout
   direction (`auto`/LTR/RTL), `lang`/`dir` attributes and RTL-aware layout;
   `ltrValueProps` keeps URLs/IPs/codes LTR. Screen-level labels also include
   functional English copy where not yet in dictionaries; the desktop docs
-  state the bilingual dictionary boundary.
+  state the English-only dictionary boundary.
 - **Polling:** `polling.ts` pauses periodic calls while the document is hidden;
   status header only updates when state/profile/generation changes; screens
   stop timers on unmount.
@@ -508,7 +508,7 @@ Daemon runtime/connection/logging settings live on Core.
   duplicate-chord warning blocking save; links to help dialog.
 - **Window and tray:** close-to-tray, start minimized, tray actions (bounded),
   macOS widgets/Control Center preferences where applicable.
-- **Language:** language (English/Persian), direction automatic/LTR/RTL.
+- **Language:** English interface language, direction automatic/LTR/RTL.
 - **macOS widgets & controls** (macOS only): target profile, allow actions,
   show profile name, refresh interval, widget icon choice including custom file
   picker via native command.

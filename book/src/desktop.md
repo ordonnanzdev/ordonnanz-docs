@@ -127,11 +127,12 @@ appearances.
 
 ## Internationalization and RTL (UI-17)
 
-`i18n.tsx` provides English and Persian message dictionaries with interpolation and fallback,
-system/locale direction resolution (`auto` mirrors Persian layouts), locale-aware number,
-byte and duration formatting, an `I18nProvider` that sets `lang`/`dir` on its root and
-`documentElement`, and an `ltrValueProps` helper for URLs/IPs/code inside RTL layouts.
-Component CSS uses logical properties with RTL adjustments.
+`i18n.tsx` provides the English message dictionary with interpolation and fallback,
+explicit layout direction resolution (LTR by default, RTL when selected),
+locale-aware number, byte and duration formatting, an `I18nProvider` that sets
+`lang`/`dir` on its root and `documentElement`, and an `ltrValueProps` helper
+for URLs/IPs/code inside RTL layouts. Component CSS uses logical properties
+with RTL adjustments.
 
 ## Tray, menu bar and lifecycle (UI-18)
 

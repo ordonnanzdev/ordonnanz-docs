@@ -18,7 +18,7 @@ builds a distribution archive with welcome and conclusion pages, expands
 page resources. The PKG
 still needs installer signing and notarization before distribution.
 
-For Linux, run `cargo tauri build --bundles deb,rpm` from
+For Linux, run `cargo tauri build --bundles deb,rpm,appimage` from
 `apps/ordonnanz-desktop` on a Linux build host. For Windows live updates, build the desktop
 with `cargo tauri build --ci --no-bundle -- --locked` in the same directory on
 Windows, then use the standalone NSIS definition below. It requires the web runtime
@@ -36,7 +36,8 @@ installer yourself.
 Choose **Download, install and restart** to approve all three steps together.
 If you chose to download first, select **Install and restart** when ready. Approve
 the operating system prompt if requested. The desktop rechecks the private copy.
-Linux uses the system package tool for DEB or RPM. macOS accepts PKG or a
+Linux uses the system package tool for DEB or RPM; the portable AppImage candidate is
+not installed by the updater. macOS accepts PKG or a
 verified DMG containing the app in a writable installation directory. Windows
 uses its signed installer and reopens the desktop after it finishes.
 
@@ -101,22 +102,28 @@ continues to require a signed, newer release.
 ### Release verification
 
 Release builds need `ORDONNANZ_UPDATE_PUBLIC_KEY` at build time. This is the
-trusted Ed25519 public key as 64 hex digits. With a key configured, Stable checks
-the latest public Ordonnanz GitHub release for
-`ordonnanz-update-<os>-<arch>.json`. Its signed manifest points to an immutable
-installer asset from the same release. The app verifies the manifest, compares
-its version with the running version, and checks the installer digest before
-handing the package to the native installer.
+trusted Ed25519 public key as 64 hex digits. With a key configured, desktop builds
+default to the public download page base `https://ordonnanzdev.github.io/download`
+and read signed manifests from `https://ordonnanzdev.github.io/download/stable/<target>.json`.
+The website build copies those manifests from the latest stable GitHub release's
+assets; a signed manifest points to an immutable installer asset from the same
+release. The app verifies the manifest, compares its version with the running
+version, and checks the installer digest before handing the package to the native
+installer.
 
 Set `ORDONNANZ_UPDATE_FEED` to an HTTPS snapshot root for a custom distribution
-or the Beta channel. The app then reads `<base>/<channel>/<os>-<arch>.json`, and
-the package endpoint serves a direct HTTPS response. Target names use Rust's
-OS and architecture strings, such as `macos-aarch64` or `windows-x86_64`.
+or the Beta channel. The app then reads `<base>/<channel>/<target>.json`, and
+the package endpoint serves a direct HTTPS response. Target names use the OS and
+architecture, such as `macos-aarch64` or `windows-x86_64`. Linux desktop targets
+also select the package format: Debian/Ubuntu use `linux-x86_64-deb` or
+`linux-aarch64-deb`, Fedora/RHEL/openSUSE use the matching `-rpm` target, and the
+unqualified `linux-<arch>` manifest remains a legacy fallback. Android uses
+`android-universal`, `android-aarch64` or `android-x86_64`.
 Manifests are limited to 32 KiB and packages to 1 GiB. Without a trusted key,
 the app makes no update request. For a live local proxy connection, requests
 use the daemon's loopback listener. A failed proxy request is reported in the app.
 
-Schema 2 signs the UTF-8 byte sequence `schema=2\nversion=<version>\nchannel=<channel>\ntarget=<os>-<arch>\nurl=<url>\nsha256=<hex>\nnotes=<notes>`.
+Schema 2 signs the UTF-8 byte sequence `schema=2\nversion=<version>\nchannel=<channel>\ntarget=<target>\nurl=<url>\nsha256=<hex>\nnotes=<notes>`.
 Here `\n` means a single LF. After `notes=`, the payload ends with the notes exactly as
 decoded from JSON. The manifest includes these fields with the numeric key
 `schema_version`, plus `signature` as 128 hex digits. The artifact digest covers the final
@@ -570,12 +577,12 @@ carries profile credentials.
 
 ### Linux desktop bundles and launcher
 
-`apps/ordonnanz-desktop/tauri.conf.json` includes `deb` and `rpm` targets alongside the
-existing macOS `app`/`dmg` targets (AppImage is out of scope per ADR-0023). Both Linux
-packages use `apps/ordonnanz-desktop/linux/ordonnanz.desktop.hbs`, which creates a Network
+`apps/ordonnanz-desktop/tauri.conf.json` includes `deb`, `rpm` and `appimage` targets
+alongside the existing macOS `app`/`dmg` targets. All Linux bundles use
+`apps/ordonnanz-desktop/linux/ordonnanz.desktop.hbs`, which creates a Network
 category `.desktop` launcher with `MimeType=x-scheme-handler/ordonnanz;` so validated
 `ordonnanz://` deep links open the app; `linux/ordonnanz.desktop` is the matching static
-entry for repo-native distro packages. Both desktop packages bundle the
+entry for repo-native distro packages. The DEB and RPM packages bundle the
 core CLI/daemon/server/MCP/helper binaries, systemd units and polkit policy under the same
 `ordonnanz` package. They require routing tools, nftables, polkit and WebKit/GTK runtime dependencies and
 run the core maintainer scripts to create service users and profile/state directories. The
@@ -583,7 +590,17 @@ Tauri build command builds those core artifacts first, so installing the desktop
 installs or upgrades the daemon it spawns. The extracted test bundle in
 `target/ubuntu-vm-packages/desktop-extract/` also carries the daemon next to the desktop
 host. Packages install no autostart entry by default. All existing icons are reused for
-hicolor sizes. Alpine desktop GUI is not packaged (UI-63); its package ships the
+hicolor sizes.
+
+The AppImage is a portable review candidate alongside those distro packages. It embeds
+the same core binaries, helper, systemd units and polkit policy paths plus
+`linux/org.ordonnanz.desktop.metainfo.xml` for AppStream, and its SquashFS payload is
+checked during candidate staging. It does not run maintainer scripts or install system
+services, so the distro DEB/RPM packages remain the supported primary channel for the
+privileged helper and package-manager updates. The candidate workflow smoke-tests the
+AppImage with `APPIMAGE_EXTRACT_AND_RUN=1` and the headless `--smoke` start.
+
+Alpine desktop GUI is not packaged (UI-63); its package ships the
 CLI/daemon/helper/server/MCP only. Linux bundle build verification in a container is
 tracked by UI-64/UI-65 and must be reported blocked when container/tooling is unavailable.
 
