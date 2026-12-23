@@ -647,6 +647,20 @@ error, see [Recover a stalled connection](troubleshooting.md#recover-a-stalled-c
 If cleanup reports an error, check helper availability and permissions, then retry
 **Emergency recovery**. The core blocks new starts while interrupted cleanup is pending.
 
+### Update an older core
+
+At the bottom of **Connection**, the app checks the running core's version and
+executable size against the core bundled with the desktop app, and checks any
+per-user core commands installed from the Core screen. When they differ, an
+**Update app core** offer shows the old and new core version and size. Select
+**Update core and reconnect** while connected, or **Update core** while
+disconnected. Updating disconnects an active or starting connection first, waits
+for cleanup, stops the app-managed old core, installs the bundled core, refreshes
+per-user core commands when they are installed, starts the new core and
+reconnects the previous profile. When disconnected it leaves the connection off
+and never connects or disconnects. If another program manages the running core,
+the offer explains that you must restart it with that service manager.
+
 ### Connection controls and tests
 
 Start with **Groups**. **Active profile** lists validated profiles from the selected

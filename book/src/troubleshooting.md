@@ -54,7 +54,25 @@ proxy-only test does not establish device-wide protection.
 On Windows TUN, `LI-13` checks that the tunnel returns the contents of a
 1400-byte test message. Ordonnanz retries a transient TCP error once within
 the probe timeout. If the check remains inconclusive, startup stops and
-`LI-13 TCP echo` in the diagnostics export gives the recorded reason.
+**Logs & events → Core & app** records separate `probe DNS`, `probe STUN` and
+`probe TCP echo` results, with the failed reasons repeated in the startup
+error line (`LI-4 DNS`, `LI-11 STUN`, `LI-13 TCP echo`). When
+`LI-4`, `LI-11` and `LI-13` are inconclusive together, the selected profile's
+outbound is not carrying any probe traffic; check the profile's server
+reachability and competing VPN software before changing probe settings.
+
+On Windows, another VPN client's TUN adapter with a default route (such as a
+`Wintun`, `TAP`, WireGuard or `neko-tun` adapter) can compete with the tunnel.
+Ordonnanz prefers a physical hardware adapter for server permits and endpoint
+DNS, falls back per address family to non-virtual adapters when no hardware
+route matches, and reports a `tunnel-interface` conflict in the network map while
+it is disconnected. Before helper setup, **Core & app** also lists active tunnel
+adapters with a `network adapter:` line, reports any competing default route as
+`network conflict:`, and warns when a system proxy is enabled. Once the local
+resolver starts, Core & app logs `local DNS resolver bound on 127.0.0.1:53`
+(Windows TUN) so DNS capture readiness is visible. If probes fail while another
+VPN is active, close that VPN's TUN mode or clear its stale system proxy
+settings, then reconnect.
 
 ### Diagnose a slow macOS TUN connection
 

@@ -146,7 +146,10 @@ If this happens repeatedly, check the tunnel helper or service before reconnecti
   permit and an `IP_BOUND_IF`/`IPV6_BOUND_IF` socket bind to the current physical default
   interface; direct DNS targets receive helper permits and local resolver sockets bind to
   that interface. The helper installs the PF drop rule ahead of routes and server permits
-  and restores routes, PF and DNS state on teardown. DNS server addresses for enabled
+  and restores routes, PF and DNS state on teardown. Because the server permit route pins
+  the whole server address to the physical interface, the PF server permit covers that
+  address on any port, so other services on the same server (for example a provider panel)
+  remain reachable while connected. DNS server addresses for enabled
   services in the current network location are staged together in SystemConfiguration,
   then committed and applied once. The helper saves the previous addresses before the
   commit and recovers them when it restarts. Recovery uses service identifiers and
