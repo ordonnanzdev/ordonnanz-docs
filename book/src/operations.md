@@ -786,10 +786,13 @@ that live TUN traffic would take.
 
 Connection modes are `tun` (TUN only), `tun+system-proxy` (TUN + system proxy),
 `tun+local-proxy` (TUN + local mixed proxy), `system-proxy` (proxy only: local mixed proxy +
-OS proxy) and `local-proxy` (local mixed listener only). The daemon starts the tunnel only
-for TUN modes, the local mixed listener only for proxy modes and OS proxy settings only for
-OS-proxy modes. Changing TUN participation while a profile is active is refused with
-`EINVAL` (disconnect first); proxy-only mode changes apply to the active session.
+OS proxy), `local-proxy` (local mixed listener only) and `optimizer` (Optimizer only: no VPN
+profile or server; TUN capture routes every flow directly while local DNS optimization and
+packet priority stay active). The daemon starts the tunnel only for TUN and optimizer modes,
+the local mixed listener only for proxy modes and OS proxy settings only for OS-proxy modes.
+Optimizer mode never dials a VPN outbound and refuses a profile endpoint. Changing TUN or
+optimizer participation while a session is active is refused with `EINVAL` (disconnect first);
+proxy-only mode changes apply to the active session.
 
 On macOS, OS-proxy modes also apply HTTP, HTTPS and SOCKS proxy settings to all
 `networksetup` services pointing at `127.0.0.1:<proxy_port>` and restore the captured

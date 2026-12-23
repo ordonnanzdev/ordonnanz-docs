@@ -517,10 +517,17 @@ The core waits when the network route or VPN server hostname is temporarily
 unavailable and retries in the background. Select **Disconnect** to stop recovery,
 or turn the setting off to require a manual connection after future interruptions.
 
+With helper-based TUN on macOS, Linux and Windows, **Optimizer only** is also offered.
+It needs no VPN profile or server: the helper captures packets for priority scheduling,
+the local DNS pipeline optimizes direct resolvers and every flow routes directly without
+starting a proxy or dialing a VPN outbound. Select **Optimizer only** as the connection
+mode, choose no profile if none exists and press **Connect**. The mode is disabled when the
+TUN helper capability is unavailable.
+
 ### What happens after Connect
 
-Choose a group, select a valid profile and press **Connect** once. While connected,
-choose a different profile in **Profile to use** and select **Switch profile**.
+Choose a group, select a valid profile and press **Connect** once (Optimizer only needs
+no profile). While connected, choose a different profile in **Profile to use** and select **Switch profile**.
 With helper-based TUN on macOS, Linux and Windows, ordonnanz prepares the next
 server address while the current connection is up and places the firewall in a protected
 state before replacing the tunnel. A failed switch holds protection so you can retry
@@ -614,6 +621,15 @@ stalls, or if the core becomes unavailable. The button stays available during
 reconnect request and gives the core a limited time to stop the session. If the
 core started by the current app session has exited or stops responding, the app
 restarts it so the platform's interrupted-session cleanup can run.
+
+On Windows, the desktop host also watches startup automatically. If a managed core
+stays on **Installing tunnel routes, firewall rules and DNS capture** for longer
+than 30 seconds plus two seconds for each configured Windows OS bypass prefix, the
+host restarts that core and reconnects the same profile. At most two automatic
+recoveries run in ten minutes. A helper command that hangs is stopped after
+20 seconds so it cannot hold the helper connection open indefinitely. If the
+connection still does not start, use **Emergency recovery** and check the helper
+service and port 53 before reconnecting.
 
 Wait for **Ready to connect** before reconnecting. The app checks that the core
 reports idle. Check network access and system proxy settings as well, because

@@ -239,7 +239,10 @@ makensis -NOCD -DVERSION=0.1.0 -DARCH=arm64 \
 
 The standalone definition fails at compile time if any required payload file is missing.
 The Tauri Windows configuration uses the same payload layout and NSIS hooks; on Windows the
-normal `cargo tauri build` flow stages the verified Wintun DLL before bundling. Earlier offline
+normal `cargo tauri build` flow stages the verified Wintun DLL before bundling. Release and
+CI Windows builds link the static C runtime (`-C target-feature=+crt-static`) so the
+installed executables import only Windows system DLLs and helper service registration does
+not require a separately installed Visual C++ Redistributable. Earlier offline
 verification on a Windows 11 build 26200 ARM64 VM with the official Wintun 0.14.1 ARM64 DLL
 (Authenticode status Valid, hash matching the manifest) passed silent install, repeated
 upgrade, upgrade while the helper service was stopped, silent uninstall and final reinstall:

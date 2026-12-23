@@ -177,8 +177,10 @@ remote HTTP is the separate server product (`ordonnanz-server`), not the daemon.
 ### Connection modes and platform surfaces
 
 Modes accepted by the daemon (`connection.mode`) are `tun`,
-`tun+system-proxy`, `tun+local-proxy`, `system-proxy`, `local-proxy` and
-`native` (macOS Network Extension when available). Capability checks and plain
+`tun+system-proxy`, `tun+local-proxy`, `system-proxy`, `local-proxy`,
+`optimizer` (Optimizer only: helper TUN capture with all flows direct, local DNS
+optimization and packet priority, no VPN profile or server) and `native`
+(macOS Network Extension when available). Capability checks and plain
 language gating live in `apps/ordonnanz-daemon/src/control.rs` and
 `ui/desktop/src/connectionModes.ts`; the full flow is in [FLOWS.md](FLOWS.md).
 

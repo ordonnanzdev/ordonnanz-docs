@@ -224,6 +224,13 @@ retries a temporary cleanup failure. If the helper exited, its next start
 restores the DNS server addresses saved before capture. Wait for **Ready to
 connect** or use **Emergency recovery** if the operation remains stalled.
 
+On Windows, the desktop host automatically restarts a managed core whose startup
+stays in the routes step longer than its grace period and reconnects the same
+profile, up to two times in ten minutes. If the connection still stays on
+**Installing tunnel routes, firewall rules and DNS capture**, use **Emergency
+recovery** and check that the helper service is running and another program is not
+using port 53.
+
 1. On the **Connection** screen, choose **Emergency recovery**. It is available
    during **Disconnecting** on Windows, macOS and Linux desktops.
 2. Wait while the button shows **Recovering…**. The app cancels automatic

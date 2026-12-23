@@ -15,6 +15,9 @@ The two searches are independent.
 
 Connect TUN, keep **Enable traffic priority** on and start with **Auto**.
 For example, open Telegram and an AI coding assistant during a download.
+**Optimizer only** mode starts the same packet scheduler without a VPN profile or
+server: every flow routes directly while DNS optimization and traffic priority stay
+active.
 **Running now** shows the active connections. **Short replies** means
 small exchanges can go earlier in a busy queue. **Media startup** favors
 the start of playback and recurring segments. These labels describe
