@@ -12,8 +12,6 @@ find "why is it like this?" without reading every file first.
   [`TEMPLATE.md`](../spec/adr/TEMPLATE.md). Status is `proposed | accepted |
   superseded by ADR-NNNN | rejected`. One decision per record; alternatives and
   blast radius are part of the record.
-- **Feature/spec decisions:** `docs/specs/<topic>/specs.md` and task ledgers in
-  `docs/task/<topic>/tasks.md`; specs link the relevant ADR and diagrams.
 - **Operating constraints:** [`AGENTS.md`](../AGENTS.md) and
   [`README.md`](../README.md) for rules that are process or product boundaries
   rather than architecture choices.
@@ -107,8 +105,8 @@ items until evidence or a new ADR closes them:
   background activation, profile lifecycle, packet flow, IPC and sideload/store
   constraints; otherwise native mode stays capability-disabled. MSIX/widgets
   packaging, WFP interoperability, weak-host/hotspot, WinHTTP/non-WinINET proxy,
-  Windows ARM64 live coverage and Windows 10 end-of-life testing are tracked in
-  [`docs/specs/windows-support/specs.md`](specs/windows-support/specs.md) §10.
+  Windows ARM64 live coverage and Windows 10 end-of-life testing remain tracked
+  in the Windows roadmap and [ADR-0024](../spec/adr/0024-windows-platform-integration.md).
 - **Linux NetworkManager VPN plugin:** explicitly out of this phase; would need
   a separate ADR. GNOME/KDE plasma system-proxy support only; other desktops/
   desktop-on-Alpine are unverified or use local-proxy/CLI
@@ -119,28 +117,23 @@ items until evidence or a new ADR closes them:
   unavailability (ADR-0022, ADR-0021).
 - **TUN transparency and local visibility roadmap:** daemon-owned FlowLedger,
   attribution, offline Routing System map, flow canvas, complete metadata and
-  per-field secret reveal are specified in
-  [`docs/specs/tun-transparency/specs.md`](specs/tun-transparency/specs.md);
-  implementation state is tracked by its task ledger and the code map in
-  [IMPLEMENTATION.md](IMPLEMENTATION.md)/[UI-MAP.md](UI-MAP.md). Do not infer
-  unimplemented roadmap fields from the spec alone.
+  per-field secret reveal are planned work; implementation state is tracked by
+  the code map in [IMPLEMENTATION.md](IMPLEMENTATION.md)/[UI-MAP.md](UI-MAP.md).
+  Do not infer unimplemented roadmap fields from prose alone.
 - **Post-quantum migration:** threat model, pure-Rust PQ primitive facade, hybrid
   key exchange, ML-DSA certificates/signatures, TLS server accept and policy
-  rollout are planned in
-  [`docs/specs/post-quantum-cryptography/specs.md`](specs/post-quantum-cryptography/specs.md)
-  and the PQ roadmap phase; the current client already uses `X25519MLKEM768` in
+  rollout are planned work; the current client already uses `X25519MLKEM768` in
   the custom TLS/REALITY ClientHello and ML-DSA-65 for `pqv`, but broader PQ
-  migration is not claimed complete. Note: the PQ spec's individual per-section
-  tip revert is a planned design; the current Settings → Tips UI resets tips per
-  page together (see [UI-MAP.md](UI-MAP.md)).
+  migration is not claimed complete. Note: individual per-section tip revert is
+  a planned design; the current Settings → Tips UI resets tips per page together
+  (see [UI-MAP.md](UI-MAP.md)).
 - **Upstream compatibility questions:** canonical-model `Unsupported` import
   semantics, severity/acknowledgement UX, how much XHTTP semantics to canonicalise,
   vmess Base64 conventions, oracle separation and upstream field renames remain
   open questions in
   [`80-compatibility-and-upstream.md`](../examples/specs/full-core-spec/80-compatibility-and-upstream.md#open-questions).
-- **Desktop spec open questions:** Frost transparency default, Windows system
-  proxy namespace, and Tauri plugin least-privilege review are tracked in
-  [`docs/specs/desktop-client/specs.md`](specs/desktop-client/specs.md) §10 as the
+- **Desktop open questions:** Frost transparency default, Windows system proxy
+  namespace, and Tauri plugin least-privilege review remain open as the
   implementation evolves.
 
 ## Adding or changing a decision

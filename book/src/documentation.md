@@ -17,8 +17,7 @@ The repository keeps several kinds of documentation, each with one owner:
 | `website/README.md` | Site authoring, local commands, generated files and deployment notes |
 | `spec/adr/` | Canonical architecture decision records |
 | `spec/schema/`, `spec/openapi/` | Generated configuration/trace/event schemas and the control API OpenAPI document |
-| `docs/specs/`, `docs/task/` | Feature specifications and task/acceptance ledgers |
-| `docs/diagrams/` | Editable Excalidraw diagrams and metadata |
+| `docs/diagrams/` | Editable Excalidraw diagrams |
 | `docs/man/` | Man pages installed by the Core installer |
 | `examples/specs/full-core-spec/` | Read-only research dossier and original build plan |
 | `tests/e2e/README.md`, `tests/conformance/README.md` | Container verification suites and pinned oracle rules |

@@ -178,8 +178,7 @@ baseline is exercised by the Windows VM integration test described below; WFP, s
 split/strict DNS, native VPN profiles and widgets remain pending later Windows tasks and are
 not tested by this baseline harness. Windows per-user system proxy is covered by the
 platform crate's injected WinINET/registry tests and a live ARM64 VM check of apply,
-readback, browser-facing registry state, clean restore and crash recovery (see
-`docs/task/windows-support/tasks.md` `WIN-07` evidence).
+readback, browser-facing registry state, clean restore and crash recovery.
 
 ### Windows installer, upgrade and uninstall
 

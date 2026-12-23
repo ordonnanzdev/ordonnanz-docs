@@ -17,3 +17,7 @@ node_modules/
 *.pcap
 *.pcapng
 /book/book/
+# local planning documents and diagram metadata stay out of public history
+/task/
+/specs/
+/diagrams/*.metadata.md

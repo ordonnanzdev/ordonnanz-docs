@@ -57,14 +57,14 @@ verification details.
 | Which desktop screens, routes, modals, APIs and tests exist? | [Desktop UI map](UI-MAP.md), [Desktop client book chapter](book/src/desktop.md) |
 | How do I configure/check a profile, route a flow or read diagnostics? | [Configuration](book/src/configuration.md), [Diagnostics](book/src/diagnostics.md), [Routing and DNS](book/src/routing-and-dns.md) |
 | How do I run the server, API, panel, backups and packages? | [Operations](book/src/operations.md), [Install](book/src/install.md), [Desktop distribution](book/src/desktop-distribution.md) |
-| How do the platform integrations work on macOS/Linux/Windows/OpenWrt? | [Architecture](book/src/architecture.md), [Desktop distribution](book/src/desktop-distribution.md), [Linux spec](specs/tun-transparency/specs.md), [Windows spec](specs/windows-support/specs.md) |
+| How do the platform integrations work on macOS/Linux/Windows/OpenWrt? | [Architecture](book/src/architecture.md), [Desktop distribution](book/src/desktop-distribution.md) |
 | Why does a repeat request take less time? | [Tunnel connection reuse](book/src/desktop.md#reusing-tunnel-connections), [Timing checks](book/src/troubleshooting.md#slow-first-request-or-repeated-tls-setup), [HTTP/2 implementation](book/src/architecture.md#connection-reuse) |
 | Which games and apps can Optimizer recognize? | [Supported games](book/src/gaming.md#supported-games) and [supported applications](book/src/gaming.md#supported-applications) |
 | What do the check and pencil on an icon mean? | [Optimizer icon sources](book/src/gaming.md#icon-sources) |
 | Why does a browser connection appear under an app? | [App and Web detection](book/src/gaming.md#desktop-game-detection) and [optional GeoSite and GeoIP lists](book/src/gaming.md#browser-detection-lists) |
 | Can I route a download separately from a game? | [Gaming on desktop](book/src/gaming.md#desktop-workflow), [Service routes and privacy](book/src/desktop.md#service-routes) |
 | How do mobile, editors, MCP agents and gaming features work? | [Mobile bindings](book/src/mobile.md), [Editors](book/src/editors.md), [Architecture](book/src/architecture.md), [Optimizer and Gaming](book/src/gaming.md) |
-| What is planned, deferred or environment-gated? | [Decisions: open/deferred](DECISIONS.md#open-deferred-or-gated-decisions), [Specs](#specs-task-ledgers-and-research-dossier), [Release process](book/src/release.md), [`tests/e2e/README.md`](../tests/e2e/README.md), [`tests/conformance/README.md`](../tests/conformance/README.md) |
+| What is planned, deferred or environment-gated? | [Decisions: open/deferred](DECISIONS.md#open-deferred-or-gated-decisions), [Acceptance evidence](#acceptance-evidence-and-research-dossier), [Release process](book/src/release.md), [`tests/e2e/README.md`](../tests/e2e/README.md), [`tests/conformance/README.md`](../tests/conformance/README.md) |
 
 ## Documentation map
 
@@ -72,10 +72,10 @@ verification details.
 
 | File | What it answers | Source of truth used |
 | --- | --- | --- |
-| [`IMPLEMENTATION.md`](IMPLEMENTATION.md) | Complete layer/component inventory, apps, UI/bindings/editors, entry points, state paths, API surfaces, generated artifacts, verification limits and "where to change what" | Source tree, project instructions, book, specs/ADRs |
-| [`FLOWS.md`](FLOWS.md) | End-to-end flows with triggers, code paths, failure branches and state/evidence: build, startup/supervision, profile/subscription ingest, routing, connect/probes/teardown, TUN/proxy/DNS/ledger, network map/orphan/import, server API/inbound/subscription, UI navigation, gated release checks | Source tree + specs/ADRs |
+| [`IMPLEMENTATION.md`](IMPLEMENTATION.md) | Complete layer/component inventory, apps, UI/bindings/editors, entry points, state paths, API surfaces, generated artifacts, verification limits and "where to change what" | Source tree, project instructions, book, ADRs |
+| [`FLOWS.md`](FLOWS.md) | End-to-end flows with triggers, code paths, failure branches and state/evidence: build, startup/supervision, profile/subscription ingest, routing, connect/probes/teardown, TUN/proxy/DNS/ledger, network map/orphan/import, server API/inbound/subscription, UI navigation, gated release checks | Source tree + ADRs |
 | [`COMPATIBILITY.md`](COMPATIBILITY.md) | Why the core is owned Rust, why existing cores are not embedded, what "compatibility" covers (config/link import, wire protocols, platform behavior), data-only import/loss rules, oracle isolation, licence/provenance, honest interop limits | [`80-compatibility-and-upstream.md`](../examples/specs/full-core-spec/80-compatibility-and-upstream.md), ADRs, `ordonnanz-config`, `tests/conformance` |
-| [`DECISIONS.md`](DECISIONS.md) | One-line digest of architecture decisions, supersession/interaction map, non-ADR operating decisions and open/deferred gates | [`spec/adr/`](../spec/adr/) and specs |
+| [`DECISIONS.md`](DECISIONS.md) | One-line digest of architecture decisions, supersession/interaction map, non-ADR operating decisions and open/deferred gates | [`spec/adr/`](../spec/adr/) |
 | [`UI-MAP.md`](UI-MAP.md) | 14 desktop screens: hash routes, source files, main regions, tabs/modals, API calls, platform gating and tests; plus native host surfaces and daemon endpoint list | `ui/desktop/src/`, `apps/ordonnanz-desktop/src/`, `daemonApi.ts` |
 
 ### Operator and developer book (`docs/book/src/`)
@@ -96,14 +96,10 @@ Start at [`book/src/SUMMARY.md`](book/src/SUMMARY.md) or
   [QUIC transport](book/src/quic.md), [Editors](book/src/editors.md)
 - [Architecture](book/src/architecture.md)
 
-### Specs, task ledgers and research dossier
+### Acceptance evidence and research dossier
 
 | Document | Scope |
 | --- | --- |
-| [`specs/desktop-client/specs.md`](specs/desktop-client/specs.md) + [`specs/desktop-client/a11y-validation.md`](specs/desktop-client/a11y-validation.md), [`security-review.md`](specs/desktop-client/security-review.md) | Desktop client architecture, screens/flows, settings inventory, accessibility and security boundaries |
-| [`specs/tun-transparency/specs.md`](specs/tun-transparency/specs.md) + [`task/tun-transparency/tasks.md`](task/tun-transparency/tasks.md) | Flow ledger, attribution, Connections/Routing System, cross-platform TUN, secret reveal/transparency roadmap |
-| [`specs/windows-support/specs.md`](specs/windows-support/specs.md) + [`task/windows-support/tasks.md`](task/windows-support/tasks.md) | Windows 10 1809+/Windows 11 runtime gate, helper/Wintun/WFP, named-pipe IPC, native VPN plug-in feasibility, widgets/packaging, verification matrix |
-| [`specs/post-quantum-cryptography/specs.md`](specs/post-quantum-cryptography/specs.md) + [`task/post-quantum-cryptography/tasks.md`](task/post-quantum-cryptography/tasks.md) | PQ threat model, hybrid KEX/signatures, TLS/QUIC/VLESS encryption, rollout policy and tips |
 | [`../examples/specs/full-core-spec/`](../examples/specs/full-core-spec/) | Research dossier and original build plan: [README](../examples/specs/full-core-spec/README.md), [brief](../examples/specs/full-core-spec/00-brief.md), [blueprint](../examples/specs/full-core-spec/85-implementation-blueprint.md), [roadmap](../examples/specs/full-core-spec/84-roadmap.md), [task catalog](../examples/specs/full-core-spec/87-task-catalog.md), [compatibility/upstream](../examples/specs/full-core-spec/80-compatibility-and-upstream.md), [synthesis](../examples/specs/full-core-spec/90-synthesis.md), [sources](../examples/specs/full-core-spec/91-sources.md) |
 | [`goals/connect-reality-xhttp.md`](goals/connect-reality-xhttp.md) | Recorded VLESS + REALITY + XHTTP live acceptance run and explicit limits |
 | [`p11-reality-server-decision.md`](p11-reality-server-decision.md), [`p2-exit-gate.md`](p2-exit-gate.md), [`security-review.md`](security-review.md) | Deferred server-side REALITY, P2 exit evidence, security review |
@@ -142,10 +138,8 @@ in [DECISIONS.md](DECISIONS.md). Records:
 
 ### Diagrams and generated contracts
 
-- Editable diagrams: [`diagrams/system-overview.excalidraw.json`](diagrams/system-overview.excalidraw.json)
-  + [metadata](diagrams/system-overview.metadata.md),
-  [`diagrams/connection-lifecycle.excalidraw.json`](diagrams/connection-lifecycle.excalidraw.json)
-  + [metadata](diagrams/connection-lifecycle.metadata.md),
+- Editable diagrams: [`diagrams/system-overview.excalidraw.json`](diagrams/system-overview.excalidraw.json),
+  [`diagrams/connection-lifecycle.excalidraw.json`](diagrams/connection-lifecycle.excalidraw.json),
   [`diagrams/windows-support.excalidraw.json`](diagrams/windows-support.excalidraw.json),
   [`diagrams/post-quantum-cryptography.excalidraw.json`](diagrams/post-quantum-cryptography.excalidraw.json).
 - Generated contracts (do not hand-edit):

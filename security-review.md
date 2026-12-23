@@ -60,7 +60,7 @@ Trojan, signed rule sets, DNS audit anchors and desktop policy controls.
 | Device and deployment trust | A host run verifies host behavior. Signed packages, native device execution and external control API TLS each need evidence from their own trust boundary. WireGuard companion provisioning remains deferred under [ADR-0029](../spec/adr/0029-wireguard-companion-key-exchange.md). |
 
 Focused positive, denial, tamper, backup and restart results are recorded per
-card in the [verification ledger](task/post-quantum-cryptography/tasks.md).
+card in the local verification ledger.
 
 The final macOS candidate passed the strict workspace check with 1,122
 tests and seven skips. Separate tests exercised real application relays

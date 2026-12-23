@@ -272,7 +272,7 @@ firewall and service verification still requires a Windows host with signed `win
 
 The baseline primitives above are not the production Windows contract. ADR-0024
 (`spec/adr/0024-windows-platform-integration.md`) settles the target architecture planned
-through `WIN-01`..`WIN-15` (`docs/specs/windows-support/specs.md`): a privileged SCM helper
+through `WIN-01`..`WIN-15`: a privileged SCM helper
 service owns Wintun, WFP fail-closed guard/permits, split routes, direct-egress interface
 binding, DNS/NRPT snapshot capture and crash reconciliation; the unprivileged daemon
 connects over an owner-ACL named-pipe control plane and helper IPC packet-frame channel and

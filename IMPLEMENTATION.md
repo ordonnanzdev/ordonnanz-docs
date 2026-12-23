@@ -193,10 +193,9 @@ language gating live in `apps/ordonnanz-daemon/src/control.rs` and
 | Android/iOS | native shells around UniFFI core | — | — | iOS `NEPacketTunnelProvider` | native apps |
 
 For what is implemented now versus roadmap/gated per platform, read
-[`docs/specs/windows-support/specs.md`](specs/windows-support/specs.md),
-[`docs/specs/tun-transparency/specs.md`](specs/tun-transparency/specs.md),
-[`docs/specs/desktop-client/specs.md`](specs/desktop-client/specs.md) and
-[`docs/book/src/desktop-distribution.md`](book/src/desktop-distribution.md).
+[`docs/book/src/desktop.md`](book/src/desktop.md),
+[`docs/book/src/desktop-distribution.md`](book/src/desktop-distribution.md) and
+the architecture decision records under [`spec/adr/`](../spec/adr/).
 
 ### Control API surfaces
 

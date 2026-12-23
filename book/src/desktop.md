@@ -471,7 +471,7 @@ Legacy `#profile-editor` and `#subscriptions` links still open Profiles.
 
 ## Windows support (ADR-0024, WIN-01)
 
-Windows support is specified in `docs/specs/windows-support/specs.md` and ADR-0024
+Windows support is specified in ADR-0024
 (`spec/adr/0024-windows-platform-integration.md`), implemented by `WIN-01`..`WIN-15`. The
 supported matrix is Windows 11 22H2+ (x64/ARM64) and Windows 10 1809+ (x64; 22H2 and LTSC
 2019/2021 primary); Windows 8.1/7 and unknown builds are refused by the runtime gate with a
@@ -1653,15 +1653,14 @@ checks capability/CSP/bundle invariants.
 
 Static/component accessibility checks cover accessible names, landmarks, labeled fields,
 live regions, focus visibility, reduced motion/transparency, logical RTL properties, coarse
-pointer targets and token contrast. See `docs/specs/desktop-client/a11y-validation.md` for
-the verified checklist and the real screen-reader/browser limitation.
+pointer targets and token contrast. Real screen-reader/browser verification remains a
+separate manual step.
 
 ## Security review (UI-38)
 
-The desktop threat model and security review are maintained in
-`docs/specs/desktop-client/security-review.md`, with regression tests covering least-
-privilege capabilities/CSP, bridge path validation/redaction, deep-link confirmations, secret-
-free fixtures, bounded extension IPC and signed update validation.
+Desktop security boundaries are covered by regression tests for least-privilege
+capabilities/CSP, bridge path validation/redaction, deep-link confirmations, secret-free
+fixtures, bounded extension IPC and signed update validation.
 
 ## Live core status and profile editing
 
