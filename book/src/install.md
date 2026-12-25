@@ -8,8 +8,11 @@ an authorized distributor.
 ## Complete desktop installers
 
 For an existing installation with an active session, use [Live Update](desktop-distribution.md#live-update).
-On macOS and Linux, disconnect and quit before manual installation. Each package
-includes the desktop, command line, daemon, network helper, server and MCP tools.
+Opening a macOS PKG or Linux package directly requires disconnecting and quitting first.
+On macOS, `update-installer.sh` from the local handoff starts Live Update for a supported
+active tunnel when possible and falls back to closing the app for a standard install.
+Each package includes the desktop, command line, daemon, network helper, server and MCP
+tools.
 Only the network helper needs elevated privileges. Installation leaves the server
 off and does not connect a VPN. Open the desktop as your usual user and import a
 profile when you are ready.
@@ -32,8 +35,10 @@ For an active desktop TUN, use **Install and restart** in the app. It checks a
 temporary worker before installing and keeps existing connections on their original
 worker. See [Live Update](desktop-distribution.md#live-update) for supported packages,
 first-time setup and [same-version development builds](desktop-distribution.md#live-updates-during-development).
-In interactive Windows setup, save your edits first. Setup closes an idle desktop
-and core and opens the app again after installation.
+On macOS, `update-installer.sh` in the local handoff uses the same handoff when an active
+supported tunnel and the background agent are available. Interactive Windows setup starts
+a handoff automatically. In both fallback cases, setup closes an idle desktop and core
+and reopens the app after installation.
 
 Live Update is automatic for supported active tunnels. The new core takes
 new connections after a health check. Existing connections stay on their

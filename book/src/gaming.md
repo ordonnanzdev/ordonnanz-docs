@@ -17,7 +17,8 @@ Connect TUN, keep **Enable traffic priority** on and start with **Auto**.
 For example, open Telegram and an AI coding assistant during a download.
 **Optimizer only** mode starts the same packet scheduler without a VPN profile or
 server: every flow routes directly while DNS optimization and traffic priority stay
-active.
+active. Concurrent direct connections share one physical-interface lookup, and a failed
+lookup is reused briefly instead of starting a PowerShell process for every flow.
 **Running now** shows the active connections. **Short replies** means
 small exchanges can go earlier in a busy queue. **Media startup** favors
 the start of playback and recurring segments. These labels describe
@@ -32,12 +33,105 @@ eligibility. A large file in a chat does not get continuous call priority.
 | Work | Short replies for Communication and AI & Agents |
 | Streaming | Playback starts and recurring bursts in Streaming |
 | Custom | Short replies for selected apps, or playback for selected streaming apps |
+| Custom Auto | Pick categories like Auto: Streaming uses media startup, other chosen categories use short replies |
+
+Select **Custom Auto** to build your own Auto from any combination of activity
+categories. It starts with Auto's combination — Communication, Social, AI &
+Agents, Development and Streaming — and the category chips let you add or
+remove Gaming, Communication, Social, AI & Agents, Development, Streaming and
+Downloads. **Streaming** gets media startup; other chosen categories favor
+short replies. The selection is saved on this device and applies live to new
+and existing TUN flows without changing their route. Games keep their own
+**Priority for this game** switch. **Always prioritize** and **Custom** remain
+independent from Custom Auto.
+
+Applications remain in their **Streaming** and **Downloads** groups. Separately,
+Optimizer has an **Other** section for detected traffic types that do not belong
+to an app: **Downloads**, **Video streaming** and **Media**. Each type has a
+priority switch; see [Other detected traffic types](#other-detected-traffic-types).
+
+### Downloads and direct Steam traffic
+
+Core recognizes content-delivery download hosts and labels them as bulk
+downloads instead of normal requests or media playback. The built-in list
+includes `steamcontent.com`, `steampipe.akamaized.net`, Epic download hosts
+and Windows Update delivery hosts. A label such as `download` or `downloads`
+also counts. Other hosts still use the response headers and transfer pattern.
+
+A saved Optimizer direct domain applies by its name for known service hosts
+on new TCP connections, even when the scheduling hint is older, the address
+is shared or the service uses another port. This is the domain-rule approach
+that made a single `steamcontent.com` rule work for every Steam content
+subdomain; approving one observed IP alone only covers that address while it
+is fresh. Explicit routing rules still take precedence. Use **Add by domain**
+in **Service routes** for Steam downloads so `steamcontent.com` and its
+subdomains stay direct.
+
+Recognized download flows also get the larger rings and deeper queues
+described under [Other detected traffic types](#other-detected-traffic-types),
+so they can use available bandwidth while games, calls and prioritized apps
+keep their turns.
+
+### Other detected traffic types
+
+The **Other** section in Optimizer controls traffic types detected without an
+application owner:
+
+| Traffic type | Detection | Priority effect |
+| --- | --- | --- |
+| Downloads | Recognized download/CDN hosts or bulk transfer patterns | Bulk downloads and uploads use the transfer lanes too |
+| Video streaming | Video/HLS/DASH responses, recurring playback bursts or media hosts | Playback start and recurring segments get priority |
+| Media | Audio or image responses | Media responses get priority ahead of ordinary traffic |
+
+Each type is on by default and can be switched off. When off, that detected class
+goes to ordinary traffic. Prioritized apps, games, calls and voice stay stable.
+**Prioritize downloads above apps** is a separate switch, independent of
+**Always prioritize**: it gives detected downloads the first four turns each
+round while games, calls and apps still keep bounded turns. It requires
+**Prioritize downloads** and is disabled otherwise. The switches take effect on
+live TUN scheduling and are saved locally. They do not change routes or reset
+open connections.
+
+Recognized download, media and transfer hosts also get a larger per-flow TCP
+ring (up to 512 KiB for at most 32 enlarged flows), an upload queue up to twice
+as deep, a 16 KiB read chunk for bulk downloads, and up to four times the base
+queue depth. They can borrow extra shared transfer slots, improving both
+download and upload throughput while the ordinary scheduler keeps its bounded
+turns. The shared buffer setting and configured flow budget still cap total
+memory. Connections already open keep their buffers and path.
 
 The preset is saved on this device. Changing it updates existing TUN flows
 without switching their route. Games keep their separate priority switch.
 Small two-way voice traffic can still qualify in every preset. Ordinary
 traffic keeps a turn. Bulk uploads and downloads follow the existing
 transfer settings. Network congestion and remote processing still matter.
+
+In **Title settings**, turn on **Always prioritize this app** (directly above
+**Include in Custom preset**) and click **Save for this title** to give a
+supported non-game app short replies — or media startup for Streaming apps — in
+every traffic preset, including Custom. This switch is separate from **Include
+in Custom preset**, which only adds the app to the Custom preset. Always
+prioritize applies even while another preset is selected, and Custom remains
+its own preset. Games keep their own **Priority for this game** switch.
+
+Open the **Priority overview** tab to see which tools and apps take priority in
+each traffic preset. Pick a preset and an app category to filter the list; each
+entry shows why it is prioritized, such as **Always prioritize**, **Short
+replies**, **Media startup**, **Custom**, **Custom Auto**, or **Game priority**. In **App & game
+library → More filters**, **Prioritized only** narrows the current library to
+titles that receive priority in the active preset. The tab remains visible when
+the current core does not report preset data and explains that preset
+information is unavailable while existing game priority settings remain in
+Optimizer. The **Overview**, **Gaming**, **Communication**, **Social**,
+**AI & Agents**, **Development**, **Streaming** and **Downloads** filters stay
+visible; when an older core omits category metadata they are disabled with an
+explicit note. **Other** in Optimizer is a separate section for detected traffic
+types, not an application category.
+
+To build a **Custom Auto** preset, choose **Traffic preset → Custom Auto** and
+toggle the category chips shown there. Each toggle saves immediately; empty
+selection leaves non-game apps on ordinary scheduling. Custom Auto is separate
+from the app-by-app **Custom** selection.
 
 To build a **Custom** preset, select an app, turn on **Include in Custom
 preset** under **Title settings**, and click **Save for this title**.
@@ -61,8 +155,41 @@ executable paths without reading game arguments.
 
 For a recognized Wine runtime, the reported name must include a complete,
 known `.exe` filename. A partial name is insufficient. Opening the launcher
-alone does not identify a game. Selecting a title manually lets you save
-notes or test its website without assigning unidentified traffic to it.
+alone does not identify a game. On Windows, `Discovery.exe`, `Discovery-d.exe`
+and `Discovery-e.exe` are treated as THE FINALS even when the executable path
+is hidden by permissions, and also when the path uses the game's usual
+`THE FINALS`, `TheFinals` or `Discovery` folder. THE FINALS boots
+`Discovery-d.exe` or `Discovery-e.exe` from `Discovery\Binaries\Win64` at
+launch. A readable path in an unrelated folder stays unidentified. Selecting
+a title manually lets you save notes or test its website without assigning
+unidentified traffic to it.
+
+### Custom apps and destination discovery
+
+Expand **Custom apps** in Optimizer to add any application by display name
+and executable file name, such as `AnyDesk` or `tool.exe`. Paths are reduced
+to the file name. Up to 64 custom apps are saved locally across restarts.
+Each app has a route:
+
+| Route | Behavior for new TUN flows |
+| --- | --- |
+| Configured routing | Keep the existing rules and profile route |
+| Direct | Dial matching flows directly outside the VPN |
+| VPN | Force matching flows through the configured proxy outbound |
+| Discover destinations | Keep the route and record observed hosts and IPs |
+
+Route choice uses the same executable attribution as **App** and **Web**
+counts. The daemon waits up to 5 milliseconds for attribution before dialing a
+new TUN flow and uses the same rule on each new connection. Existing flows
+keep their route. Removing the app returns its traffic to configured routing.
+Let the app run while connected to see **Observed destinations** for the
+selected app. The list is bounded to 24 destinations per app and resets when a
+new tunnel connects. Choose **Direct rule** or **VPN rule** on a host or IP;
+each app stores up to 32 destination rules, and rules match that executable
+only. A destination rule matches the exact host, a domain suffix or the IP.
+The **Priority overview** and title switches still apply to custom apps.
+Local-proxy mode carries no process attribution, so these app routes apply to
+TUN flows.
 
 **Live connections** uses active rows from **Connections**, including
 identified local proxy connections. **Running now** separates **App** and
@@ -307,8 +434,9 @@ on new TUN flows and leaves operating-system update settings unchanged.
 
 Ordonnanz 0.1.0 · 22 December 2026
 
-The desktop library includes 121 games and 78 applications and web services. **All** also
-shows LAN and custom notes. Neither counts as a supported title. Detection
+The desktop library includes 121 games and 79 applications and web services. **All** also
+shows LAN and custom notes. Neither counts as a supported title. User-added
+custom apps are saved separately. Detection
 depends on the executable and the process information available to the OS.
 A launcher can appear alongside a game without receiving game priority.
 
@@ -328,7 +456,7 @@ the image source only. It does not verify the app or change traffic priority.
 Custom initials have no source badge. The website prints the source below
 each name. In the Markdown lists, unmarked entries use original artwork.
 
-Of the 199 entries, 192 use original artwork and seven use community artwork.
+Of the 200 entries, 192 use original artwork and eight use community artwork.
 The aria2 icon is by [selfh.st](https://github.com/selfhst/icons) under
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The EA, Epic Games,
 Medium and Ubisoft icons come from [Simple Icons](https://simpleicons.org/).
@@ -363,6 +491,7 @@ identify the provider configured in a tool.
 | Application | Search ID | Group | Service test |
 | --- | --- | --- | --- |
 | ![](media/gaming-icons/antigravity.png) [Antigravity](https://antigravity.google/) | `antigravity` | AI & Agents | Available |
+| ![](media/gaming-icons/anydesk.png) [AnyDesk](https://anydesk.com/) · Unofficial | `anydesk` | Communication | Available |
 | ![](media/gaming-icons/aparat.png) [Aparat](https://www.aparat.com/) · Web only | `aparat` | Streaming | Available |
 | ![](media/gaming-icons/aria2.png) [aria2](https://github.com/selfhst/icons/blob/main/png/aria2.png) · Unofficial | `aria2` | Downloads | Available |
 | ![](media/gaming-icons/bnet.png) [Battle.net](https://apps.apple.com/us/app/battle-net/id1241040030) | `bnet` | — | Available |
@@ -374,7 +503,7 @@ identify the provider configured in a tool.
 | ![](media/gaming-icons/codex.png) [Codex](https://marketplace.visualstudio.com/items?itemName=openai.chatgpt) | `codex` | AI & Agents | Available |
 | ![](media/gaming-icons/cursor.png) [Cursor](https://cursor.com/) | `cursor` | AI & Agents | Available |
 | ![](media/gaming-icons/deepseek.png) [DeepSeek](https://www.deepseek.com/) · Web only | `deepseek` | AI & Agents | Available |
-| ![](media/gaming-icons/discord.png) [Discord](https://discord.com/) | `discord` | — | Available |
+| ![](media/gaming-icons/discord.png) [Discord](https://discord.com/) | `discord` | Communication | Available |
 | ![](media/gaming-icons/disneyplus.png) [Disney+](https://www.disneyplus.com/) · Web only | `disneyplus` | Streaming | Available |
 | ![](media/gaming-icons/docker.png) [Docker](https://www.docker.com/company/newsroom/media-resources/) | `docker` | Development | Available |
 | ![](media/gaming-icons/dropbox.png) [Dropbox](https://apps.apple.com/us/app/id327630330) | `dropbox` | Downloads | Available |
@@ -418,8 +547,8 @@ identify the provider configured in a tool.
 | ![](media/gaming-icons/signal.png) [Signal](https://apps.apple.com/us/app/id874139669) | `signal` | Communication | Available |
 | ![](media/gaming-icons/slack.png) [Slack](https://app.slack.com/) | `slack` | Communication | Available |
 | ![](media/gaming-icons/snapchat.png) [Snapchat](https://web.snapchat.com/) | `snapchat` | Social | Available |
-| ![](media/gaming-icons/soundcloud.png) [SoundCloud](https://soundcloud.com/) | `soundcloud` | — | Available |
-| ![](media/gaming-icons/spotify.png) [Spotify](https://open.spotify.com/) | `spotify` | — | Available |
+| ![](media/gaming-icons/soundcloud.png) [SoundCloud](https://soundcloud.com/) | `soundcloud` | Streaming | Available |
+| ![](media/gaming-icons/spotify.png) [Spotify](https://open.spotify.com/) | `spotify` | Streaming | Available |
 | ![](media/gaming-icons/steam.png) [Steam](https://store.steampowered.com/) | `steam` | — | Available |
 | ![](media/gaming-icons/telegram.png) [Telegram](https://telegram.org/) | `telegram` | Communication | Available |
 | ![](media/gaming-icons/threads.png) [Threads](https://apps.apple.com/us/app/id6446901002) · Web only | `threads` | Social | Available |

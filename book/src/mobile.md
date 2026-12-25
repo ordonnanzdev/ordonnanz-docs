@@ -43,9 +43,15 @@ Rust interface tests in the crate exercise the same exported API from Rust.
 - **Android** (`bindings/android`): Kotlin + Jetpack Compose app with `OrdonnanzVpnService`
   (`VpnService.Builder`, `detachFd`, blocking full-tunnel TUN, notification, Quick Settings
   tile, network callback), single-owner `TunnelController`/`CoreFacade`, Rust share-link
-  import, permission flow and diagnostics. `:app:testDebugUnitTest` runs host JVM contract
-  tests including the real UniFFI Kotlin bindings against `libordonnanz_mobile`;
-  `:app:assembleDebug` builds the debug APK.
+  import, permission flow and diagnostics. `VpnPlan` excludes the built-in non-loopback
+  private IPv4/IPv6 ranges so local devices stay reachable: Android 13+ uses
+  `VpnService.Builder.excludeRoute`, while Android 8–12 installs the equivalent public CIDR
+  complement routes with public traffic still captured by the tunnel. TUN planning and
+  establishment plus native core start/stop/probe/import and TUN attach/detach run on
+  `Dispatchers.IO` with synchronized core creation, keeping the main thread free during app
+  startup and service shutdown.
+  `:app:testDebugUnitTest` runs host JVM contract tests including the real UniFFI Kotlin
+  bindings against `libordonnanz_mobile`; `:app:assembleDebug` builds the debug APK.
 - **iOS** (`bindings/ios`): SwiftUI app + `NEPacketTunnelProvider` extension with
   `PacketPump` (`ingest`/`drain` batches), `NETunnelController` (`NEVPNManager`
   permission/status), App Group `ProfileStore`, `RuleSetCache`, `LogRing`, on-demand

@@ -34,6 +34,7 @@ resolver behavior or platform readiness.
 | `ORD3101` | error | An inbound, outbound or resolver has an empty tag | no |
 | `ORD3102` | error | Two definitions share one tag | rename the duplicate (`tag-2`, …) |
 | `ORD3103` | error | Two listeners bind the same address and port | no |
+| `ORD3104` | error | A route matcher value cannot be compiled (invalid `domain_regex` or `ip_cidr`) | no |
 | `ORD3105` | error | A reference points at a tag that is not defined | use the closest defined tag (edit distance ≤ 2) |
 | `ORD3108` | error | An outbound chain loops instead of terminating | point the cycle's detour at `direct` |
 | `ORD3110` | error | An outbound group or its probe settings cannot be used | check group tags, route targets, and probe coverage |

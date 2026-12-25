@@ -242,20 +242,59 @@ retries a temporary cleanup failure. If the helper exited, its next start
 restores the DNS server addresses saved before capture. Wait for **Ready to
 connect** or use **Emergency recovery** if the operation remains stalled.
 
-On Windows, the desktop host automatically restarts a managed core whose startup
-stays in the routes step longer than its grace period and reconnects the same
-profile, up to two times in ten minutes. If the connection still stays on
-**Installing tunnel routes, firewall rules and DNS capture**, use **Emergency
-recovery** and check that the helper service is running and another program is not
-using port 53.
+On Windows, macOS and Linux, Auto Recovery is on by default in **Settings → Window and
+tray**. After a failed connect attempt it diagnoses the problem, applies safe local
+repairs through the helper and retries once within bounded attempts. When an app or service
+holds the DNS port 53 on Windows or macOS, a confirmation dialog names the owner and PID,
+explains the impact of closing it (including whether network discovery services such as
+SSDP Discovery, Function Discovery, UPnP or ICS on Windows, or Bonjour on macOS, are
+affected and which Microsoft service is involved), and continues the connection only after
+you confirm. A stopped Windows or launchd service is restored after disconnect; a closed
+application is not reopened automatically, and OS-protected services and approval steps stay
+manual. Linux uses an nftables DNS redirect without binding port 53, and its stale helper,
+firewall, resolver and proxy state is reconciled automatically. **Diagnostics → Auto
+Recovery** shows the latest report, pending confirmations and read-only **Run diagnosis**
+findings. Unsigned builds remain normal for TUN/proxy/Optimizer modes; native macOS VPN
+setup needs the existing user-local signing flow. The host starts or reattaches its managed
+core when the daemon endpoint is unavailable, and also restarts a managed core whose
+startup stays in a stage longer than its grace period and reconnects the same profile, up
+to two times in ten minutes. If the connection still does not start, use **Emergency
+recovery**, which cleans up, reconnects the same profile or Optimizer mode, and opens any
+required confirmation dialog.
 
 1. On the **Connection** screen, choose **Emergency recovery**. It is available
    during **Disconnecting** on Windows, macOS and Linux desktops.
-2. Wait while the button shows **Recovering…**. The app cancels automatic
-   reconnection for the current attempt, asks the core to stop the session and
-   restarts the core if needed when the current app session started it.
-3. If you see **Ready to connect**, check that network access and system proxy
+2. Wait while the button shows **Recovering…** and the recovery dialog shows the current
+   status and what Ordonnanz is doing. The app cancels automatic reconnection for the
+   current attempt, asks the core to stop the session and restarts the core if needed
+   when the current app session started it. In Advanced mode the dialog also shows the
+   detailed recovery log; Basic mode shows the plain-language status.
+3. The app then reconnects the same profile (or Optimizer mode). If an app or service
+   still holds the DNS port, the required confirmation appears inside the same recovery
+   dialog; confirm only when you accept the stated impact. If recovery succeeds or you
+   cancel the confirmation, the dialog closes automatically and a message confirms that
+   the recovery logs were recorded in **Logs & events**.
+4. If you see **Ready to connect**, check that network access and system proxy
    settings work as expected before reconnecting.
+
+On Windows, **Emergency recovery** also asks the helper to reconcile product-owned
+WFP guard filters, firewall rules and outbound defaults, `ordnzt*` routes and
+adapters, and NRPT DNS rules even when the recovery journal is missing. This includes
+strict-route port 53/853 filters. It resets adapter DNS that points to `127.0.0.1`
+and flushes the DNS cache. It does not remove another VPN client's adapters, routes
+or DNS settings. A disconnect whose helper cleanup cannot remove these filters stays
+pending/error instead of reporting idle, so retrying Emergency recovery finishes the
+cleanup.
+
+On Linux, **Emergency recovery** runs the helper's owned-state reconciliation, removes
+stale product-owned nftables tables, route table 4242, policy rules and resolver or
+system-proxy snapshots, restores services stopped for Auto Recovery after disconnect,
+and flushes the DNS cache. The helper also clears stale session
+artifacts on startup and reports nftables or route cleanup failures instead of marking
+the session idle. On macOS, it runs the helper reconciliation, clears a stale
+`ordonnanz` PF anchor and matching loopback proxy settings, restores DNS capture and any
+stopped launchd service, and flushes the DNS cache. Strict route itself remains
+Windows-only; Linux and macOS use their always-on fail-closed guard rules.
 
 If recovery reports a busy operation, check for an operating system permission
 prompt, then try again. If it reports that a separately managed core or helper

@@ -36,8 +36,13 @@ Shipped packs:
 - `high-contrast` — maximum contrast dark pack.
 
 Runtime knobs are generated as CSS custom properties: `--appearance-*`, `--accent-*`,
-`--density-*`, `--transparency-*`, and `--motion-reduced`. Components must consume tokens
-(no hard-coded colours) and use logical CSS properties for RTL.
+`--density-*`, `--transparency-*`, and `--motion-reduced`. Shared desktop motion uses the
+existing short tokens plus a derived `--motion-panel` for dialogs, sheets and sidebar sizing;
+micro interactions stay near 120 ms, menus and page changes near 180 ms, and dialogs or
+drawers near 220 ms. Components must consume tokens
+(no hard-coded colours) and use logical CSS properties for RTL. Both the OS
+`prefers-reduced-motion` media query and the desktop theme's reduced-motion preference
+disable looping animations explicitly while preserving static status.
 
 The generated stylesheet also owns shared base rules: `color-scheme` follows light/dark
 appearance, and scrollbars use a 10px transparent track with a rounded thumb coloured by
@@ -45,6 +50,20 @@ appearance, and scrollbars use a 10px transparent track with a rounded thumb col
 import this sheet, so scrollbars follow every theme pack without per-app overrides; browsers
 without `::-webkit-scrollbar` receive the standard `scrollbar-width`/`scrollbar-color`
 fallback.
+
+## Callout, card and status edges
+
+The Ordonnanz design system uses calm uniform edges. Cards, tips, discovery callouts, empty
+states, notification rows, summary strips and ordinary panels use a uniform 1px neutral
+border (`var(--border)`) or a subtle neutral surface (`var(--surface)` or
+`var(--surface-raised)`). Do not add decorative colored vertical side stripes through
+`border-inline-start`/`border-inline-end`, left/right borders, or inset horizontal
+`box-shadow` bars. Semantic tone belongs to real warnings, errors and status distinctions:
+use a uniform semantic border, a readable label and a small semantic icon, never color
+alone. Ordinary 1px neutral layout dividers, focus rings, selection rings, graph series and
+meaningful progress indicators are not decorative stripes and stay intact. Reuse the shared
+`Panel`, `ContextHelp`, discovery/notification components, `EmptyState`, `ErrorBanner` and
+existing tokens; do not introduce one-off callout styles.
 
 ## Authoring a pack
 

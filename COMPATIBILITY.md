@@ -180,8 +180,8 @@ The supported ingress formats are implemented in `crates/ordonnanz-config`:
 
 | Input | Implemented entry point | Behaviour |
 | --- | --- | --- |
-| sing-box JSON (supported subset) | `compat::import_singbox` | Maps outbounds/TLS/transport/routing into `CanonicalConfig`; unsupported outbound types and unsupported fields become losses |
-| Xray JSON (supported subset) | `compat::import_xray` | Maps VLESS/REALITY/XHTTP and supported fields; unsupported protocols/actions become losses |
+| sing-box JSON (supported subset) | `compat::import_singbox` | Maps outbounds/TLS/transport and `route.final` into `CanonicalConfig`; unsupported outbound types and unsupported route fields become losses |
+| Xray JSON (supported subset) | `compat::import_xray` | Maps VLESS/REALITY/XHTTP, supported routing rules (domain/domain_regex/geosite, IP/CIDR/geoip, inbound, network, protocol, outbound/balancer and direct/reject targets) and balancing into `CanonicalConfig`; unsupported protocols/conditions become losses where applicable or a pointer-tagged refusal |
 | `wg-quick` INI | `compat::import_wg_quick` | Imports interface/peer fields; hooks (`PreUp`, `PostUp`, `PreDown`, `PostDown`) and unsupported keys stay inert as `Ignored`/`Lossy` losses |
 | Share links | `share_link::import_share_link` | Supports `vless://`, `trojan://`, `ss://`, `vmess://`, `hysteria2://`/`hy2://`; exports the same five outbound kinds |
 | Native ordonnanz configs | JSONC load/format/migrate/check | Schema-validated and diagnosable; source comments and formatting preserved |

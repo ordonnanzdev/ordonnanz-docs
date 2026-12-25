@@ -163,11 +163,11 @@ before the client reads the 101 response. Vectors are pinned in
 `ordonnanz-route::ruleset` imports binary rule-set containers into the native
 `RuleSetCatalog`: `insert_srs` decodes sing-box SRS v1–5 (`SRS` magic, zlib stream,
 LEB128 rule count, default rules with domain succinct-matcher, keyword and `ipset` CIDR
-items ended by `0xFF`/invert; unsupported rule items such as regex, logical rules,
-ports/processes, source CIDRs or invert fail with a named error). `insert_geosite_dat`
-and `insert_geoip_dat` (plus per-tag variants) decode Xray protobuf `GeoSiteList` and
-`GeoIPList`, converting Substr/Regex/Domain/Full domain kinds, `@attr`/`@!attr` filters
-and IPv4/IPv6 CIDRs.
+items ended by `0xFF`/invert; regex expressions compile into bounded patterns, while
+unsupported rule items such as logical rules, ports/processes, source CIDRs or invert fail
+with a named error). `insert_geosite_dat` and `insert_geoip_dat` (plus per-tag variants)
+decode Xray protobuf `GeoSiteList` and `GeoIPList`, converting Substr/Regex/Domain/Full
+domain kinds, `@attr`/`@!attr` filters and IPv4/IPv6 CIDRs.
 
 `insert_ordr` verifies legacy v1 Ed25519 signatures over the SHA-256 payload
 digest. `insert_ordr_v2` requires both independently trusted public keys and
@@ -290,8 +290,10 @@ daemon-to-helper `up`), while `HelperTunDevice` implements the shared `TunDevice
 the daemon keeps the routed flow loop, domain cache, probes and FlowLedger. The verified F2
 baseline brings up the persistent WFP guard, split-default routes with IPv6 block/tunnel
 policy, NRPT capture to the daemon loopback resolver on `127.0.0.1:53`, and the server permit
-in order; optional bypass prefixes add physical routes/WFP permits, and direct flows bind the
-physical source address with `IP_UNICAST_IF`/`IPV6_UNICAST_IF` and receive a permit route.
+in order; optional bypass prefixes add physical routes/WFP permits, the default private-network
+preference automatically permits built-in private ranges in the WFP guard without adding
+physical routes, and direct flows bind the physical source address with
+`IP_UNICAST_IF`/`IPV6_UNICAST_IF` and receive a permit route.
 Clean disconnect removes owned routes/NRPT/WFP filters and the adapter; a crash keeps the
 persistent guard in place until startup/repair reconciliation. Route-aware split DNS keeps
 proxied names in the tunnel while direct names use captured system/local resolvers through

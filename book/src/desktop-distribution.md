@@ -53,9 +53,13 @@ original worker until they close. The packet owner keeps the TUN, DNS and routes
 
 Windows requires the signed Live Update setup EXE. An older EXE or MSI cannot
 perform a connected update. On Linux, check that the previous RPM has no helper
-restart hook. For a local or system proxy, a native extension or a desktop that
-has only attached to a previous session, save the installer and wait until you can
-disconnect. Interactive Windows setup starts a handoff automatically. If the
+restart hook. On macOS, `update-installer.sh` in the local handoff uses the same
+handoff when the installed CLI supports `live-update` and the background surfaces
+agent is running; otherwise it closes the app and core for a standard install.
+Local or system proxy sessions, native extensions, an attached-only desktop and
+Alpine APK, Nix or OpenWrt package upgrades do not use the app handoff; save the
+installer and wait until you can disconnect, or use the distribution package
+manager while disconnected. Interactive Windows setup starts a handoff automatically. If the
 VPN is still connecting after a short wait, setup cancels that attempt before
 replacing the files and reconnects with the same profile after restarting the app.
 The desktop verifies the session image against the installed daemon before
@@ -91,8 +95,9 @@ Choose the macOS PKG, Windows Live Update EXE, Linux DEB or RPM, or an Arch
 The launcher copies the current CLI before replacing files and checks the installed
 daemon digest before promotion. It leaves the desktop open. The currently running
 interface continues to show its old build until you reopen it. The launcher
-requires an active TUN and never falls back to disconnecting. A previous generation
-with open connections can delay another update. Wait for those connections to finish.
+requires an active TUN and never falls back to disconnecting. Once a live update is
+committed, a later live update can start while older connections finish on their
+previous workers.
 
 The local command uses the current user's control endpoint and passes only a
 transaction ID and an action. The daemon selects its own executable. Digest checks
@@ -330,9 +335,12 @@ ordonnanz-helper uninstall
   crash state stays fail-closed until startup/repair reconciliation clears only ordonnanz
   keys/sublayer. Routes use split defaults (`0.0.0.0/1` + `128.0.0.0/1`, and `::/1` +
   `8000::/1` when IPv6 policy is `tunnel`; `block` installs the IPv6 blackhole and `nat64`
-  is refused on Windows). Optional Windows-only **OS bypass prefixes** (off by default, up
-  to 128 validated IPv4/IPv6 CIDRs) add physical routes and WFP bypass permits; bypassed
-  traffic is not captured or shown and large lists slow route changes. NRPT points `.` at
+  is refused on Windows). When **Route private networks directly** is on (default), the WFP
+  guard automatically permits built-in private IPv4/IPv6 ranges without adding OS bypass
+  routes, so on-link LAN traffic is not dropped. Optional Windows-only **OS bypass prefixes**
+  (off by default, up to 128 validated IPv4/IPv6 CIDRs) add physical routes and WFP bypass
+  permits for other destinations; bypassed traffic is not captured or shown and large lists
+  slow route changes. NRPT points `.` at
   the daemon loopback resolver bound on `127.0.0.1:53` without rewriting interface DNS or
   foreign NRPT rules; the daemon resolver performs route-aware split DNS for direct vs
   proxied names. `strict_route` defaults on and installs WFP blocks for non-permitted
@@ -450,6 +458,18 @@ is not embedded in distributed artifacts. No owner-specific certificate or name 
 for contributor checks or the unsigned local setup.
 
 ### Verify a local update on macOS
+
+For a local handoff, run `bash ./update-installer.sh` beside the PKG. It verifies the
+checksum when `SHA256SUMS.txt` lists the PKG, clears quarantine, and opens the PKG in
+Installer. When an active TUN session supports Live Update and the macOS background
+agent is running, it starts the handoff before Installer opens, promotes the installed
+worker afterward, and reopens the new app while the connection stays up. Otherwise it
+closes the old desktop and managed core, installs normally, and reopens the app;
+closing the old app then ends the active connection, and reopening restores it when
+**Reconnect automatically** is on. If a core stays running in the background or is
+managed separately, the new app shows **Update app core** on **Connection** when it
+differs from the bundled core. Use `--prepare-only` to verify and clear quarantine
+without closing the app or opening Installer.
 
 After installing, quit Ordonnanz and reopen it from the install directory you used.
 A local rebuild can keep the same version number, so check the updated behavior in

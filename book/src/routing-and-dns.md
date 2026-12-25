@@ -196,8 +196,11 @@ Bypass Russia presets plus custom encoded route/remote-route links, profile JSON
 arrays or HTTP(S) URLs. `geosite-*` and `geoip-*` rule-set names resolve through a remote
 `srslist.h` mirror map (with built-in fallbacks for the core country/ad sets), download as
 `.srs` or source JSON, are cached under the daemon state directory, and compile through the
-runtime rule-set catalog. DNS hijack/sniff rules are skipped; conditions the native route
-model cannot express fail closed with a named reason instead of being silently ignored.
+runtime rule-set catalog. Bypass rules support exact domains, suffixes, keywords, domain
+regular expressions (`domain_regex`), CIDRs, rule-set references, private-IP matching,
+network, protocol and process conditions. DNS hijack/sniff rules are skipped; conditions the
+native route model cannot express fail closed with a named reason instead of being silently
+ignored.
 Manual route rules can also reference standard `geosite-*` and `geoip-*` tags directly;
 applying a configuration or connecting a profile downloads any missing standard rule-sets
 from the same mirror map and adds them to the cached catalog before compilation.
@@ -235,6 +238,18 @@ It sends private IPv4 and IPv6 destinations and local names such as `printer.loc
 and `router.home.arpa` through the built-in Direct outbound. These built-in
 `geoip:private` and `geosite:private` rules work offline.
 
+On Windows, macOS and Linux the fail-closed firewall guard permits the built-in private
+IPv4 and IPv6 ranges automatically while this switch is on. On-link LAN traffic such as a
+router panel stays reachable through the physical interface without adding OS bypass
+routes; on Windows, **Windows OS bypass prefixes** remain available for non-private
+destinations. With **Kill switch** on, direct traffic including private networks stays
+blocked until you turn it off, save while disconnected and reconnect.
+
+On Android, the `VpnService` plan excludes the built-in non-loopback private IPv4/IPv6
+ranges from tunnel capture so local devices stay reachable. Android 13+ uses
+`VpnService.Builder.excludeRoute`; older supported releases install the equivalent public
+CIDR complement routes, so public traffic remains captured by the tunnel.
+
 Turn the switch off, save, and reconnect to use your own rules for private destinations.
 A backup that includes connection settings can restore an explicit choice.
 Backups created before this switch was added keep your current choice.
@@ -247,12 +262,16 @@ fallback, which defaults to `direct` until a profile or document selects another
 Routing Core warns when no proxy outbound exists or the final fallback is `direct`/unset and
 offers two resets as stacked option rows. **Reset to default** keeps existing outbounds,
 custom rules and bypass
-rules (for example Bypass Iran), adds a `vless` proxy outbound only when none exists,
+rules (for example Bypass Iran), reads saved Optimizer direct domains separately and adds
+them as direct rules, adds a `vless` proxy outbound only when none exists,
 repairs rules that reference a missing outbound tag, and makes that proxy the final
 fallback; **Full reset** asks for confirmation, rewrites the routing document to an empty
-default and deletes custom outbounds, rules and bypass rules. Toolbar **Reset changes**
-only discards unsaved edits. Choose **Add outbound** or **Edit** in an outbound’s
-**⋮** menu to open a dialog
+default, deletes custom outbounds, rules and bypass rules, and re-adds the saved Optimizer
+direct domains as direct rules. Optimizer remains the source of truth for those domains:
+removing or changing their rule in Routing Core restores it and shows a tip to remove or
+disable the domain in **Optimizer → Service routes** to return it to normal routing. Toolbar
+**Reset changes** only discards unsaved edits. Choose **Add outbound** or **Edit** in an outbound’s
+**Actions** menu to open a dialog
 that configures the server,
 protocol credentials, TLS/REALITY and transport, optionally points the final fallback at the
 outbound, and optionally appends a routing rule for chosen hostnames, domain suffixes,
@@ -264,7 +283,7 @@ runs the daemon checker in dry-run mode and never applies the configuration.
 
 The **Routing flow preview** shows the rule outcomes and provides ways to add
 a rule or outbound from the selected node. The rule table follows evaluation
-order. Use the row’s **⋮** menu to edit, move or remove a rule.
+order. Use the row’s **Actions** menu to edit, move or remove a rule.
 
 ## Routing System OS network map
 
@@ -653,8 +672,12 @@ In Routing Core, choose the full `geosite-` or `geoip-` name from the suggestion
 its rule-set cache and reads them again when loading the profile. Private network
 and local domain sets are built in.
 
-The binary SRS loader supports exact domains, suffixes, keywords, domain regular
-expressions and IP ranges. It compiles expressions during import and rejects
-invalid or oversized pattern sets. An expression-only list needs a hostname
-to match. Check a matching hostname and an unrelated one in **Route trace**.
-For GeoIP, test an address inside the range and another outside it.
+The binary SRS and Xray `geosite.dat` loaders support exact domains, suffixes,
+keywords, domain regular expressions and IP ranges. Source-JSON rule-sets also
+accept `domain_regex`; unsupported rule conditions fail with a named rule and
+condition instead of being dropped. The loader compiles expressions during import
+and rejects invalid or oversized pattern sets. An expression-only list needs a
+hostname to match. Check a matching hostname and an unrelated one in **Route trace**.
+For GeoIP, test an address inside the range and another outside it. Route rule
+`domain_regex` and `ip_cidr` values are also checked during configuration validation
+(`ORD3104`).

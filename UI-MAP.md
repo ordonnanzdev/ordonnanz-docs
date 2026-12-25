@@ -28,7 +28,7 @@ daemon APIs and tests, as implemented in the current source.
 | System | Core | `#/core` | `screens/CoreScreen.tsx` |
 | System | Logs & events | `#/logs` | `screens/LogsScreen.tsx` |
 | System | Monitoring | `#/monitoring` | `screens/MonitoringScreen.tsx` |
-| System | Optimizer | `#/gaming` | `screens/GamingScreen.tsx` |
+| System | Optimizer (including Custom apps and Observed destinations) | `#/gaming` | `screens/GamingScreen.tsx` |
 | System | Settings | `#/settings` | `screens/SettingsScreen.tsx` |
 | System | Permissions | `#/onboarding` | `screens/PermissionsScreen.tsx` |
 | System | Diagnostics | `#/diagnostics` | `screens/DiagnosticsScreen.tsx` |
@@ -146,7 +146,7 @@ in-page profile editor, subscription feeds and imports from other clients.
   Group always remain visible. Drag table headers to reorder them directly. The
   preference is included in Appearance backups, and long test results stay
   inside their column.
-- Open the row’s **⋮** popover to edit, test, export, move, copy or delete an
+- Open the row’s **Actions** menu to edit, test, export, move, copy or delete an
   eligible profile. Local profiles can move between local groups. Subscription
   profiles can be copied to local groups, and their source group refreshes through
   its subscription link.

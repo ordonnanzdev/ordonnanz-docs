@@ -11,6 +11,178 @@ The **alpha** badge beside the app name in the sidebar marks an early version of
 The silent demos show the macOS desktop with simulated service responses.
 The orange ring marks each action. Other platforms show their own controls.
 
+## Desktop layout
+
+Compact **Connection** keeps the everyday flow in front: current status, selected profile,
+**Connect** or **Disconnect**, the shared **Live traffic** chart with its legend and four real
+metrics, and an action row for profile tests, network testing, export and import. The chart
+shows an honest empty state while disconnected and a waiting message until real samples arrive.
+**Profile and group**, **Profile test and connection tests**, and **Connection mode** open from
+labelled disclosures when needed; errors, ongoing actions and **Emergency recovery** on a stuck
+or failed session remain visible. **Session details** sits beside the chart in both layouts by
+default and can be collapsed from **Details**. Detailed adds roomier spacing, a taller chart
+and wider help text without changing the controls. Circled **!** help opens the same contextual
+popover in both layouts. Logs and Profiles place lower-frequency export and add actions in
+**More actions** menus, keeping destructive actions separate.
+
+The desktop opens in **Compact** by default. Find **Connection**, **Profiles**,
+**Connections**, **Routing Core**, **DNS**, **Optimizer**, and **Settings** together at the top
+of the sidebar. **Optimizer** sits directly above **Settings** in both layouts. On a narrow
+window, select **Open navigation** beside the page title. On desktop, an accessible
+collapse/expand button beside the page title switches the sidebar between its full width
+and a slim 72 px icon-only rail. The rail keeps every destination available with icons,
+tooltips and accessible names, hides no focusable controls, and restores profile quick
+access when expanded; the preference is remembered across navigation and reload, stays out
+of phone and tablet drawers, restores when returning to desktop width, and mirrors in RTL.
+On Compact fine-pointer desktops the rail uses compact 40 px icon targets and a thin
+scrollbar so every destination stays visible even at 720 px window height; coarse pointers
+and Detailed keep 44 px targets.
+The **Connection** page shows traffic
+above the test tools. On desktop the page header keeps the title, essential status and
+contextual actions together, while **Documentation** and **Shortcuts** form a quiet utility
+group. On tablet and phone those utilities move into the header's **More** menu so the title,
+status, notification bell and contextual actions stay readable without crowding. The
+**Settings** and **Core** pages use grouped vertical section rails on desktop (borderless,
+with semantic section icons, group labels and a quiet tonal active row) and a labelled
+section selector on tablet and phone. Other tabbed pages and editor modes use borderless
+horizontal tabs with icons and a soft accent underline; horizontal sets stay content-sized
+on desktop and wrap onto additional rows on narrow screens instead of hiding destinations
+off-screen or scrolling sideways. Category and filter buttons use borderless tonal chips
+while keeping group/pressed semantics rather than tab navigation.
+Throughout Compact, sections are separated by dividers and related controls
+use less space. Warnings, required instructions, and results stay beside the
+controls they refer to. Select a circled **!** beside a label, field, or section
+to open help in a popover. Click outside, select the icon again, or press
+**Escape** to close it.
+Action menus share one row layout with optional icons and separators, danger actions kept
+last, arrow/Home/End navigation, same-trigger toggle, outside-click and Escape dismissal, and
+a phone-friendly sheet when the viewport is narrow. A closing menu keeps its exit until the
+animation finishes even if its trigger is clicked again. Text triggers include a subtle chevron
+that rotates when expanded; row actions keep the shared **Actions** icon. The **Notifications** bell opens an inbox
+that marks individual items read or unread, dismisses single items, confirms **Clear all**, and
+shows an honest empty state. Dialogs keep their title and actions visible while long content
+scrolls, become bottom sheets on phones, and restore focus when closed. Dialogs, sheets,
+action menus and notification previews fade or slide closed with their inert state removed
+from focus immediately. Conditional dialogs retain their last committed view for the short
+exit while action handlers, saves and parent state changes complete without waiting; the
+backdrop fades only its background color, and the mobile drawer backdrop fades independently
+while the closed drawer is inert. Page content enters only on a real route change rather
+than on telemetry ticks. Motion uses the shared 150 / 220 / 320 ms duration tokens, with
+panels and dialogs at 260 ms and exit timers synchronized to the closing animation, and
+reduces to near-zero when reduced motion is preferred; OS and in-app reduced motion
+disable looping animations while keeping static status, and looping motion pauses offscreen
+or while the window is hidden.
+
+The **Font size** preference also scales inherited typography, controls, card padding and
+header spacing within bounded limits while keeping touch targets at least 44 px on touch and
+narrow layouts. System or browser zoom continues to work normally; the app never multiplies
+raw device pixel ratios.
+Dialogs also use the circled **!** beside their title for general help. In
+**Logs & events**, refresh and pause are grouped separately from the actions
+that export, copy, or clear log entries.
+For more explanation, open **Documentation** in the Compact header. The
+guide opens in your browser while the app keeps your current page open.
+
+In Compact, the **Tools** and **System** sidebar groups stay collapsed until you open them.
+To return to the original layout, open **Settings → Appearance → Desktop layout**
+and choose **Detailed**. The choice takes effect immediately and is remembered
+on this desktop. Detailed shows every navigation group expanded and its page summary
+under the title. Both layouts use the same pages, actions, profiles, settings,
+and shortcuts.
+
+The sidebar also provides profile quick access for the selected group. Choose a group
+to change the list, search when there are many profiles, and select a profile to open
+**Connection** with that profile selected. Selecting a profile does not connect or
+reconnect. **Import profile** opens the import dialog in **Profiles**.
+
+The sidebar also shows a compact connection quick-access panel directly below
+**Import profile** on every page except **Connection**, including the mobile and tablet
+drawer. It reports honest core status, the active profile when known, real session rates
+or totals while connected, and a guarded **Connect** or **Disconnect** action. Direct
+connection changes validate the selected valid profile, mode capability and native setup
+before dialing; disconnecting an active system-proxy session uses the same confirmation
+dialog as **Connection**, and starting cancels safely while stopping stays disabled.
+Unavailable or unknown core status, missing valid profiles or a held profile-switch guard
+fall back to explicit **Open Connection** navigation instead of attempting an unsafe
+toggle. In the collapsed desktop rail, one accessible status shortcut replaces the
+expanded panel and uses the same guarded action. Turn the panel off under
+**Settings → Appearance → Sidebar connection panel**; the preference is on by default for
+existing preferences and remembered on this desktop. Leaving **Connection** reveals the
+panel with a calm upward motion, and returning or disabling it animates it out before
+removing its controls, unless reduced motion is preferred.
+
+Routing Core separates its flow preview from the outbound, balancer, rule and final-fallback
+stack on wide windows, with reset and syntax checks below and summary cards at the bottom.
+Its feedback live region stays mounted for error announcements but is hidden while empty, so
+there is no blank gap above the panels.
+DNS groups resolver choices, network path and site testing in the main column beside the active
+pipeline; Routing System pairs balancer health with the OS network map. Wide tables remain
+contained and Compact stacks these workspaces into one readable column.
+
+Navigation, Connection dashboard controls, sidebar profile quick access and shared dialogs use
+one local outline icon set with consistent stroke weight and sizing. Keyboard shortcut labels
+keep standard platform modifier symbols, and the origami app logo and bundled gaming artwork
+are unchanged. Page summaries, panel descriptions, help text, errors and empty-state messages
+wrap inside their cards; identifiers, paths and dense table cells shorten with an accessible
+tooltip instead.
+
+Switches use one shared pill track that stays 44–52 × 24–28 px as the font-size preference
+scales, centered inside a larger 48 × 44 px touch target on phone and coarse pointers. The
+thumb moves from inline-start to inline-end in both LTR and RTL, and reduced motion removes
+its transition.
+
+The **Basic** and **Advanced** interface modes still control which options you see.
+
+Under **Settings → Appearance → Switch state labels**, choose **Left of switch**
+or **Right of switch** to show **On** and **Off** beside switches, or **Hidden**
+to hide the labels. The choice applies immediately in both layouts and is
+remembered on this desktop.
+
+## Placement and alignment contract
+
+Every screen and dialog uses the same placement rules through the shared `AppShell`, `Panel`,
+`Toolbar`, `Tabs`, `Dialog`, `Field`, table and action-menu primitives. Use existing spacing,
+radius, control and typography tokens; do not add per-screen margins or visual order hacks
+that disagree with keyboard order.
+
+| Region | Desktop | Tablet | Phone | Direction and alignment |
+| --- | --- | --- | --- | --- |
+| App header and page title | Title, optional subtitle and page status leading; page actions and utilities trailing; vertically centered on the header row. | Title and status leading; utilities collapse into **More**; essential actions trailing. | Navigation trigger and title leading on the first row; essential status at the leading title or next line; essential actions trailing on the next row. | LTR: leading is left, trailing is right. Mirror the whole layout in RTL. Keep technical numbers, protocol names, addresses and paths isolated LTR. |
+| Page actions and toolbars | One toolbar row: context or status leading; secondary/tertiary actions, then primary action trailing; overflow at the trailing edge when present. | Actions wrap in the same order; primary stays visible; low-priority items move into the existing overflow menu. | Actions wrap to a second row or stack full-width when needed instead of squeezing a button wall. | Keep the same priority order in both directions. Never duplicate a page action in the header and a panel. |
+| Panels, cards and forms | Shared content grid with aligned card boundaries and predictable master-detail workspaces. Panel heading leading, panel actions trailing. | One or two responsive columns; rails collapse where the screen defines it; keep status and primary action visible. | Single column; panel heading first and actions wrap trailing; labels, controls, hints and collocated errors share one start edge. | Logical inline start/end only. Field hints and errors stay attached to their control; errors replace optional hints and remain visible. |
+| Tabs and section navigation | Horizontal tabs and editor modes use borderless icon-and-label controls with a soft accent underline; Settings and Core use borderless grouped vertical rails with quiet tonal active rows. | Vertical rails become labelled section selectors; horizontal tabs wrap with 44 px touch targets and no enclosing box. | Labelled section selector or wrapped borderless tabs; never hide a tab, widen the page or box the controls in a tray. | Tabs are navigation (`role="tab"`, `aria-selected`, arrow/Home/End keys with RTL direction). Filters use `role="group"` and `aria-pressed`, not tab semantics, and render as borderless tonal chips. Shortcuts 1–8 select Core sections on desktop and through the narrow selector. |
+| Tables and lists | Text leading, numeric values trailing with tabular figures, row actions trailing, row selection leading. | Contained horizontal scroll where needed; keep touch-sized rows and controls. | Prefer compact list/detail or contained scroll; no page-level horizontal overflow. | Mirror columns in RTL; numeric cells and technical identifiers remain direction-safe. Shared row selection uses `aria-selected` at the leading edge. |
+| Dialogs and sheets | Title top leading, close top trailing; footer dismiss/cancel leading and secondary then primary trailing. | Same header; footer actions wrap in priority order. | Bottom sheet with title top leading and close top trailing; footer stacks with cancel/secondary before a full-width primary. | Preserve focus trap, Escape, initial focus and focus return. Follow existing native platform dialog conventions where they differ. |
+| Status and warnings | Critical status, permission, error, security, disconnection and routing warnings stay beside the control or panel they affect and are never placed only in overflow. | Same warning placement; essential status stays visible in the header or toolbar. | Same warnings remain inline and readable before secondary content. | Optional tips and notification dismissal never hide critical warnings. Status uses the shared status badge rather than a clickable-looking button. |
+
+**Action priority.** Inside a page toolbar or panel action group, place secondary and tertiary
+actions before the primary action at the trailing side. Keep destructive actions separated by
+the existing confirmation flow and danger styling. Put **More**/overflow at the same trailing
+edge on every screen; row actions remain trailing icon menus. Use one dominant primary action
+per task surface.
+
+**Callout and card edges.** Tips, discovery callouts, empty states, notifications,
+summary cards and ordinary panels use a calm uniform 1px neutral border or subtle neutral
+surface. Never decorate a card or callout with a colored vertical side stripe
+(`border-inline-start`/`border-inline-end`, a left/right accent bar, or an inset horizontal
+`box-shadow` bar). Real warnings, errors and status differences keep their meaning through a
+uniform semantic border, readable heading and small semantic icon — never color alone.
+Preserve ordinary 1px neutral layout dividers, focus rings, selection affordances, graph
+series and meaningful indicators. Use the shared `Panel`, `ContextHelp`, discovery/notification
+components, `EmptyState`, `ErrorBanner` and tokens rather than adding one-off callout styles.
+
+**Responsive behavior.** Desktop breakpoints follow the shell and screen rules already in
+`ui/desktop/src/components/shell.css`, `ui.css`, `compact.css` and screen styles: the
+navigation rail collapses at `64rem` (1024 px), tablet/phone header stacking starts at
+`45rem` (720 px), forms and workspaces reflow at their existing container or screen
+breakpoints, and phone sheets apply at `40rem` (640 px). Touch and coarse-pointer layouts keep
+44 px targets, reduced-motion preferences disable animation, and long titles, labels,
+descriptions and errors wrap with `overflow-wrap: anywhere`. Wide tables use a contained
+scroll region instead of widening the page. Direction rules live in `components/rtl.css` and
+use logical properties (`inline-start`, `inline-end`, `text-align: start/end`,
+`margin-inline-*`, `padding-inline-*`, `border-inline-*`); do not add physical left/right
+layout overrides.
+
 ## Notifications
 
 {{#include media/notifications.html}}
@@ -96,7 +268,7 @@ and the TypeScript typecheck.
 ## Component kit and theme provider (UI-14)
 
 `ui/desktop/src/components/ui.tsx` provides the accessible primitives used by every screen
-(Button, IconButton, Panel, Badge/StatusBadge, TextField/TextAreaField/SelectField, Switch,
+(Button, IconButton, Panel, Toolbar, Badge/StatusBadge, TextField/TextAreaField/SelectField, Switch,
 Tabs, Dialog, EmptyState, ErrorBanner, Spinner, ProgressBar, LiveRegion, InlineCode, KeyValue).
 Styles live in `components/ui.css` and consume only generated tokens and logical properties.
 `ThemeProvider` resolves pack/appearance/accent/density/motion/transparency/font preferences,
@@ -153,7 +325,13 @@ without spawning a second daemon or hidden window. Stale activation sockets are 
 safely, and launches carrying an `ordonnanz://` deep link keep the normal startup path.
 
 The Tauri host also supervises the core daemon (`apps/ordonnanz-desktop/src/core.rs`):
-on launch it attaches to a running `ordonnanzd` or starts the bundled `ordonnanzd serve`
+launch and quit avoid external process helpers on every platform. Windows uses native
+Service Control Manager, process snapshot, termination and registry APIs instead of
+PowerShell, `tasklist.exe` or `taskkill.exe`; macOS uses `proc_pidpath` and
+`KERN_PROCARGS2`; Linux reads `/proc`; Unix signals use `kill(2)` instead of the `kill`
+command. macOS surfaces-agent setup and auto-reconnect preparation run in the background
+after the window can open. On launch the host attaches to a running `ordonnanzd` or starts
+the bundled `ordonnanzd serve`
 next to the desktop executable with `--socket <control socket>` and waits for the socket
 to answer. The daemon runs the connection gate with configured probe
 destinations and a 15-second probe timeout. The Linux and Windows helper paths require
@@ -216,7 +394,7 @@ macOS/Windows) with the optional NetworkManager connectivity-indicator workaroun
 (`connection.linux_networkmanager_connectivity_workaround`, off by default; takes effect
 on the next connection; normal Linux use requires no change). Settings
 section navigation is a row of tab-style action buttons at the top of the screen instead of
-a sidebar, showing one settings section at a time. The System → Settings page contains only
+a sidebar, showing one settings section at a time. The Settings page contains only
 app-side preferences: Appearance, Shortcuts, Window and tray, Language, Backup & restore,
 Tips and **Onboarding** on every platform, plus macOS widgets & controls only on macOS and
 Linux desktop only on Linux; the backup section list hides the macOS widgets section on
@@ -234,24 +412,40 @@ administrator approval. Review those prompts before continuing.
 Wintun adapter; a separate Native Windows VPN profile in Windows Settings requires the
 signed MSIX VPN plug-in package and is not offered until that package is available.
 
-On first launch, **Welcome** shows the current mode if supported, or suggests
-one available on this computer. Check which apps it covers. Choose **Use**
-to recheck and save that mode and go straight to **Ready to connect**.
-You still choose a profile and connect yourself.
+On first launch, the app starts in the recommended **Basic** interface mode and **Compact**
+layout, with the existing system/default theme. **Welcome** offers optional **Basic/Advanced**
+and **Compact/Detailed** display preferences that save only those view choices; networking,
+permissions, routing and security are never changed from here. Returning users keep their
+saved choices. The Welcome step also shows the current mode if supported, or suggests one
+available on this computer. Choose **Continue** to review **Check this computer** and
+**Connection mode**; an optional **Use** shortcut rechecks and saves a different suggested
+mode and goes straight to **Ready to connect**. You still choose a profile and connect
+yourself.
 
-Choose **Review options** to go through **Check this computer** and
-**Connection mode**. These pages show local service checks and explain
-unavailable options. **Ready to connect** summarizes the mode and valid
-profiles and provides links to Profiles, Connection and Permissions.
+**Ready to connect** summarizes the mode and valid profiles, and provides links to
+Profiles, Connection and Permissions. When no valid profile exists yet it offers **Import a
+profile** instead of an empty start; otherwise **Start using Connection** takes you to
+Connection.
 
-Closing the dialog or choosing **Skip onboarding** leaves the app available.
-The desktop remembers the outcome locally. Return through **Settings →
-Onboarding → Run onboarding again** or **Start guided onboarding** on
-Permissions.
+Closing the dialog or choosing **Skip onboarding** leaves the app available and writes only
+the onboarding outcome, not display or connection preferences. The desktop remembers the
+outcome locally. Return through **Settings → Onboarding → Run onboarding again** or **Start
+guided onboarding** on Permissions.
+
+Optional discovery tips appear one at a time in context on Connection, Profiles, Optimizer,
+Network Testing and Settings. Each explains a feature in plain language and offers
+**Learn more**, an optional safe action such as opening the relevant settings or import
+dialog, **Not now** to hide it for the current session, and **Don't show again** to persist
+the dismissal. **Settings → Tips** lists each optional tip and restores one with **Show tip
+again** or all tips on a page. In wide Compact windows the tip uses a compact two-column layout with its actions trailing; narrow windows and Detailed keep wrapped rows with every action visible. These dismissals never hide critical mode, permission, error,
+security, disconnection or routing warnings, and are separate from notification dismissal.
 
 ## Keyboard shortcuts and the Shortcuts page
 
 {{#include media/shortcuts.html}}
+
+In **Settings → Shortcuts**, each switch has its own row. Turn the switch on or
+off using its label or the control at the right edge.
 
 `shortcuts.tsx` defines one action catalog shared with the daemon defaults and the terminal
 dashboard (`desktop.help`, `desktop.element-hints`, `desktop.nav.*`,
@@ -268,8 +462,9 @@ Field shortcuts focus and reveal a field. Section shortcuts scroll to a panel an
 it while it has keyboard focus. Page shortcuts skip hidden and disabled controls.
 When dialogs are stacked, only controls in the frontmost dialog respond.
 
-On **Connection**, press **1** for connection status, **2** for **Test**, or **3** for
-**Traffic**. Open or close the extra tests with **Advanced · Connection tests** in the Test panel.
+On **Connection**, press **1** for connection status, **2** for **Network testing**, or **3** for
+**Traffic**. Open or close the extra tests in the **Network testing** panel with **Connection tests**
+in Compact or **Advanced · Connection tests** in Detailed.
 When a tab has focus, use the left and right arrows to switch tabs or **Home** and **End**
 to jump to the first or last tab. This also applies to the Profile and Routing Core editors.
 
@@ -348,7 +543,10 @@ the moved daemon settings: **Connection** (capsule mode selector with capability
 native setup tip, local proxy port, MTU, IPv6 policy, allow LAN, insecure TLS),
 **Connection limits**, **Testing defaults**, **Subscriptions** (including secret HWID/custom
 parameters), **Logging**, **Integrations** (API metadata, update channel and automatic
-checks) and **Core behavior** (background core and automatic reconnect). All tabs share the
+checks) and **Core behavior** (background core and automatic reconnect). On desktop the
+section navigator is a grouped vertical rail (**Runtime**, **Defaults**, **System**) with
+semantic icons and a neutral selected surface; on tablet and phone it becomes a labelled
+section selector. The 1–8 shortcuts select the matching section in either layout. All tabs share the
 Settings Save/Reset toolbar and the same validated settings document; backup/restore stays
 on Settings so portable backups still cover every section.
 
@@ -356,8 +554,9 @@ on Settings so portable backups still cover every section.
 
 {{#include media/import.html}}
 
-Select a group to view its profiles. Open the **Add** popover to create a local group, add a
-profile by hand or add a subscription.
+Select a group to view its profiles. Open **Add** to create a local group or add
+a profile by hand. The same toolbar groups import and subscription actions
+together, with **Test profiles** and **Refresh** in a separate group.
 
 **Add profile** opens a draft. Pick a protocol to see its fields, or paste a share
 link to fill them automatically. The protocol list includes VLESS, VMess, Trojan,
@@ -380,14 +579,15 @@ To combine VLESS outbounds in a profile, use **Outbound groups** in **Normal** m
 See [Outbound groups](routing-and-dns.md#outbound-groups) for member selection,
 backup outbounds, health checks and the **Advanced JSON** workflow.
 
-Right-click a table header or choose **Columns** to open the **Table columns** dialog.
+Choose **Columns** in the toolbar above the table, or right-click a table header
+to open the **Table columns** dialog.
 **Profile** and **Group** always appear. Use the arrow buttons to change the order
 or drag a header in the table. Changes save as you make them. Choose **Done** to
 close the dialog. The layout applies across groups and is included when **Appearance**
 is selected in a settings backup.
 
-Open a row's **⋯** menu to edit, test, export, move or delete an eligible profile.
-Click the same **⋯** or **Add** button again to close its menu.
+Open a row's **Actions** menu to edit, test, export, move or delete an eligible profile.
+Click the same **Actions** trigger or **Add** button again to close its menu.
 Local profiles can move between local groups. For a subscription profile, choose
 **Copy to local group** and give the copy a unique name. To import selected
 profiles from another installed client, use **Import from other VPN apps**.
@@ -496,11 +696,45 @@ widget work remains scheduled and capability-disabled.
 Status labels stay on one line and use a dotted border and a light tint. Read the label to see
 whether the core is idle, connecting, active or needs attention.
 
+The Connection dashboard shows the selected or active profile, one primary **Connect**,
+**Disconnect** or **Cancel connection** action, and an honest route diagram for the current
+mode and phase. During an active connection, the route uses separate blue **Upload** and gold
+**Download** lanes driven by real session byte rates: upload moves from **This device** to
+**Internet**, download returns, and both directions mirror in RTL. Each direction shows a
+bounded visual density of 0–3 packets from its measured rate band, and the overall active
+connection count can cap that number without creating motion on a zero-rate direction.
+Packet timing stays calm at 3.4 / 2.5 / 1.7 seconds for low / medium / high, mobile widths
+display fewer packets, and rates expire after counters stop changing so a quiet connection
+stays a steady connected route instead of implying traffic. A packet is a visual activity
+cue, not one real network packet or connection. Setup uses a gentle non-traffic pulse,
+stopping drains without claiming flow, and errors stay static. Tunnel and direct modes prefer
+decision-scoped counters when the core reports them and label aggregate totals otherwise;
+proxy-only modes use proxy-routed counters when available and otherwise keep the route steady
+without attributing aggregate bytes to proxied apps. Reduced-motion preferences show static
+colored markers instead of moving packets. Optimizer only shows a direct device-to-Internet
+route; proxy-only modes note that apps which do not use the proxy connect directly. The
+diagram does not claim protection beyond the state reported by the core. **Live traffic** shows
+download and upload rates calculated from the core's session byte counters while connected,
+the active duration, and latency after a URL / Ping test; when disconnected it shows
+**Connect to see live traffic** and preserves lifetime totals in **Session details**.
+
+Select **Details** in the header to open or close the **Session details** inspector, and use
+**Pin** or **Close** inside it. The inspector shows connection security (key exchange and peer
+authentication), Traffic Proxy and Direct totals, session and lifetime bytes, runtime
+generation, open connections and, in Advanced mode, mode and identity details. Lifetime
+data remains visible while disconnected.
+
+For local groups, **Import profile** and **Export profile** are attached to the
+group and profile picker.
+
 Under **Settings → Connection protection**, **Route private networks directly**
 is on by default so local devices and names such as `printer.local` use the
-Direct route. To use your own rules for those destinations, turn the switch off,
-save and reconnect. Include **Connection defaults** in a settings backup to
-carry that choice to another installation. [Private destinations](routing-and-dns.md#private-destinations)
+Direct route. On Windows, macOS and Linux the firewall guard also permits built-in
+private IPv4 and IPv6 ranges automatically, so on-link LAN addresses such as a router
+panel stay reachable without adding them to **Windows OS bypass prefixes**. To use your
+own rules for those destinations, turn the switch off, save and reconnect. Include
+**Connection defaults** in a settings backup to carry that choice to another installation.
+[Private destinations](routing-and-dns.md#private-destinations)
 
 Under **Settings → Connection protection**, **Kill switch** is off by default and
 available with helper-based TUN on macOS, Windows and Linux. Turn it on and save while
@@ -509,7 +743,9 @@ unavailable. The firewall permits traffic through the VPN and limits physical DN
 during setup to lookups for the VPN endpoint. **Disconnect** stops VPN recovery
 and keeps the block. Turn off **Kill switch** and save while disconnected to
 restore normal internet access. After a reboot, the core reapplies the setting at
-startup. On Windows the guard also survives a helper restart. Turn off the kill switch to use Windows bypass prefixes again.
+startup. On Windows the guard also survives a helper restart. Turn off the kill switch to
+use automatic private-network access again; on Windows this also re-enables Windows bypass
+prefixes.
 
 Under **Settings → Window and tray**, **Reconnect after a network interruption**
 is on by default for helper-based TUN sessions on macOS, Windows and Linux.
@@ -620,16 +856,47 @@ stalls, or if the core becomes unavailable. The button stays available during
 **Disconnecting**. While **Recovering…** is displayed, the app clears the saved
 reconnect request and gives the core a limited time to stop the session. If the
 core started by the current app session has exited or stops responding, the app
-restarts it so the platform's interrupted-session cleanup can run.
+restarts it so the platform's interrupted-session cleanup can run. After cleanup
+reports idle, Emergency recovery reconnects the same profile (or Optimizer mode)
+and runs Auto Recovery again. A dedicated recovery dialog shows the current status and
+activity in plain language, with a detailed recovery log in Advanced mode; any required
+confirmation appears inside that same dialog. After recovery completes or is cancelled,
+the dialog closes automatically and a notification confirms that the recovery logs were
+recorded in **Logs & events**. Emergency recovery start, finish, and failure events are
+also written to the daemon log and event history.
 
-On Windows, the desktop host also watches startup automatically. If a managed core
-stays on **Installing tunnel routes, firewall rules and DNS capture** for longer
-than 30 seconds plus two seconds for each configured Windows OS bypass prefix, the
-host restarts that core and reconnects the same profile. At most two automatic
-recoveries run in ten minutes. A helper command that hangs is stopped after
-20 seconds so it cannot hold the helper connection open indefinitely. If the
-connection still does not start, use **Emergency recovery** and check the helper
-service and port 53 before reconnecting.
+On Windows, macOS and Linux the desktop host also watches startup automatically. A
+managed core whose startup stays in a stage past its bounded grace period (30 seconds,
+plus two seconds for each configured Windows OS bypass prefix on the routes stage) is
+restarted and reconnected once within the automatic recovery limits. At most two
+automatic recoveries run in ten minutes. A helper command that hangs is stopped after
+20 seconds so it cannot hold the helper connection open indefinitely. If the connection
+still does not start, use **Emergency recovery** and check the helper service and port
+53 (Windows and macOS) before reconnecting.
+
+**Auto Recovery** is on by default under **Settings → Window and tray**. When a desktop
+connect attempt fails before becoming active, the daemon diagnoses it against the known
+scenario catalog, applies safe local repairs through the privileged helper, verifies the
+result and retries once within strict limits. When an application or service is holding
+the DNS port 53 on Windows or macOS, Auto Recovery opens a confirmation dialog that names
+the owner, shows its process/service details and PID, explains what closing it will do,
+and states whether network discovery (SSDP Discovery, Function Discovery, UPnP or ICS on
+Windows; Bonjour on macOS) will be affected and which Microsoft component is involved.
+Only after you confirm does Ordonnanz close the application or stop the service, verify
+that port 53 is released, and retry the connection. Stopped Windows and launchd services
+are restored after disconnect, closed applications are not reopened automatically, and
+OS-protected services stay guide-only. Linux uses an nftables DNS redirect without
+binding loopback port 53, so its equivalent stale firewall, resolver, proxy and helper
+state is reconciled without stopping unrelated DNS apps. OS authorization steps and
+other findings show the exact next step. The desktop host also starts or reattaches its
+app-managed core when a bridge request finds the daemon endpoint unavailable, and reports
+the managed-core startup failure instead of the generic unavailable hint. **Connection**
+shows the recovery result and **Diagnostics** shows the latest report, pending
+confirmations and a read-only **Run diagnosis** action. Repeating the same failures
+escalates to confirmation or guidance instead of retrying indefinitely. The shipped
+artifacts are unsigned; unsigned builds work normally for TUN, proxy and Optimizer modes,
+while native macOS VPN setup hands off to the existing user-local signing flow and never
+signs automatically.
 
 Wait for **Ready to connect** before reconnecting. The app checks that the core
 reports idle. Check network access and system proxy settings as well, because
@@ -654,12 +921,27 @@ executable size against the core bundled with the desktop app, and checks any
 per-user core commands installed from the Core screen. When they differ, an
 **Update app core** offer shows the old and new core version and size. Select
 **Update core and reconnect** while connected, or **Update core** while
-disconnected. Updating disconnects an active or starting connection first, waits
-for cleanup, stops the app-managed old core, installs the bundled core, refreshes
-per-user core commands when they are installed, starts the new core and
-reconnects the previous profile. When disconnected it leaves the connection off
-and never connects or disconnects. If another program manages the running core,
-the offer explains that you must restart it with that service manager.
+disconnected. Updating first tries the active session's live-update handoff when the
+connection and running core support it. New connections move to the updated worker while
+existing connections finish on the previous one, so the connection stays up and the
+promoted core version and size are shown for that session. The live result is shown as
+a success rather than a reconnect error. After updates and on a periodic sweep, the
+desktop host also removes orphaned Ordonnanz update workers and duplicate daemon or
+Windows session-host processes for the same control socket while protecting the active
+managed or external core. When live update is
+unavailable (for example an idle session, a different core version on disk or a proxy
+session), updating disconnects an active or starting connection first, waits for
+cleanup, stops the app-managed old core and any duplicate core for the same control
+socket, installs the bundled core, refreshes per-user core commands when they are
+installed, starts the new core and reconnects the previous profile. When disconnected it
+leaves the connection off and never connects or disconnects. If another program manages
+the running core, the offer explains that you must restart it with that service
+manager. If the update fails, the notice shows a recovery checklist for the current
+operating system only: Windows covers reopening the app, install-folder security and
+`%LOCALAPPDATA%\ordonnanz` permissions; macOS covers moving the app to Applications,
+restarting the background agent and `~/.local/bin`; Linux covers distribution-package
+updates, the `ordonnanzd` user service and `~/.local/bin`. Each checklist points to
+**Connection → Emergency recovery** and **Diagnostics** export if the error repeats.
 
 ### Connection controls and tests
 
@@ -673,7 +955,7 @@ configuration and saves it to that group. **Export profile** shows a share link 
 QR code for the selected profile. Both contain credentials. Share them only with
 devices and people you trust. To update a subscription group, open **Profiles**, select the group and choose **Update now**.
 
-Under **Test**, enter a public HTTP or HTTPS address in **Profile test URL** and
+Under **Network testing**, enter a public HTTP or HTTPS address in **Profile test URL** and
 select **Test URL & ping**. While disconnected, only the test request uses the
 selected profile. While connected, **Use current VPN** sends the active profile's
 test through the current connection. **Use direct internet**, if available,
@@ -681,9 +963,11 @@ opens a separate session from the physical network to the profile server.
 Wait for connection changes or recovery to finish before testing.
 
 The last profile check stays visible when you return to **Connection** in the
-same desktop session. Open **Advanced · Connection tests** for URL / Ping, TCP and UDP speed tests, and
-DNS checks while connected. The advanced test address has its own field and preset
-selector. The transfer checks confirm that sample traffic can pass through the
+same desktop session. While connected, open **Connection tests** in Compact or
+**Advanced · Connection tests** in Detailed for URL / Ping, TCP and UDP speed tests,
+and DNS checks. The test address has its own field and preset selector. In Compact,
+the selector shows preset names and the address field shows the selected URL.
+The transfer checks confirm that sample traffic can pass through the
 profile. The reported rate describes the short sample.
 
 - **TCP download and upload** each use one request to a built-in HTTPS test
@@ -829,6 +1113,13 @@ shows how many entries were cleared, and leaves live recording active for new ac
 
 {{#include media/flows.html}}
 
+**Refresh** and **Pause** sit beside the update status above the flow data.
+In **Compact**, routing outcomes and traffic totals are followed by
+the flow filters and the active and recent lists. Select a destination in
+either list to see the source, application, routing rule, and other flow details.
+Session outcome totals appear only when the daemon reports them. Per-app and
+monthly usage are below the flow lists.
+
 `ConnectionsScreen.tsx` polls traffic/connection snapshots plus `GET /v1/traffic/usage`,
 computes live up/down rates, shows session and lifetime totals, filters flows by
 transport/search and shows semantic connection rows with bytes/age, pause/resume,
@@ -957,13 +1248,20 @@ A separate CDN entry like `steampipe.akamaized.net`
 covers only that exact host. Each requires its own approval. The preview
 sends no probe and adds no fixed IP, GeoIP or GeoSite list.
 
-- With TUN connected, approval lasts for the current routing generation
-  of this session. Without TUN, it queues for the next desktop TUN session,
-  whichever profile connects. Restarting the daemon clears pending choices.
-- **Remove domain rule** cancels a pending choice or stops using the rule
-  for new connections. Address approvals remain independent. Existing
-  connections keep their path. A failed direct dial revokes the matching
-  approval and retries the VPN.
+- Domain direct choices are saved on this device separately from the routing
+  document. With TUN connected, the choice applies immediately to new matching
+  TCP connections, including when the scheduling DNS hint is older or shared:
+  the saved name still identifies the service host. Without TUN, it is stored
+  for the next desktop TUN session, whichever profile connects. Saved choices
+  survive reconnect, daemon restart and routing resets.
+- Optimizer is the source of truth for saved direct domains. If their routing
+  rules are removed or changed elsewhere, Routing Core restores them and shows
+  a tip that the domain must be removed or disabled in **Optimizer → Service
+  routes** to return it to normal routing.
+- **Remove domain rule** deletes the saved choice and its generated routing
+  rule so new connections return to the configured route. Address approvals
+  remain independent. Existing connections keep their path. A failed direct
+  dial revokes the matching approval and retries the VPN.
 - A matching connection from **any app** can reveal your public IP to
   the destination. The daemon checks the actual address and DNS match
   when a connection starts. An approved domain can still be untested.
@@ -1068,6 +1366,16 @@ is present or the lookup is inconclusive. Two missing or changed owner
 reports at least three seconds apart release the mapping. Permission
 errors do not count as closure. A sustained overload can still drop
 packets. No queued packet is retransmitted by this feature.
+
+**Optimizer → Other** controls detected traffic types that have no application owner:
+downloads, video streaming and media. Each switch is saved locally and changes live TUN
+scheduling without changing routes or replacing open connections. Prioritized apps, games
+and calls normally stay ahead of detected downloads; **Prioritize downloads above apps** is
+a separate tick independent of **Always prioritize** that gives downloads up to four first
+turns each round while apps, games and calls keep bounded turns. Recognized download, media
+and transfer hosts also use larger bounded per-flow rings, deeper upload and download
+queues, 16 KiB bulk reads and extra shared queue slots for higher download and upload
+throughput.
 
 Priority TCP games use immediate acknowledgments on the local TUN side.
 Turning priority off restores the original acknowledgment delay without
@@ -1204,8 +1512,12 @@ opens the JSON editor by default. Switching to DNS keeps the routing draft.
 
 ### Recommendations in Routing Core
 
-Next to **Bypass lists**, expand a recommendation to inspect its destinations
-and transport. **Select all** includes both **Direct** and **Block**. To block
+Next to **Bypass lists**, select the circled **!** beside a recommendation in
+Compact, or expand the recommendation in Detailed, to inspect its destinations
+and transport. In Compact, section headings also provide help. Select a step in
+the **Routing flow preview** to inspect its details.
+
+**Select all** includes both **Direct** and **Block**. To block
 ads alone, select the ad rows individually. **Add to draft** appends the
 selected rules. **In document** means the draft already contains the rule.
 
@@ -1246,7 +1558,7 @@ priority. Make a fresh request and check its actual decision in **Connections**.
   and open an action such as adding a rule or outbound, editing the fallback
   or opening DNS.
 - **Outbounds**, **Outbound groups** and **Routing rules** use tables. Open
-  the row’s **⋮** list for its available actions. The outbound reachability
+  the row’s **Actions** menu for its available actions. The outbound reachability
   check keeps running when you leave the page. Return to the row to see the last
   result for its server address and port, including tests started in the outbound
   editor. Clear an individual server result from the outbound’s actions.
@@ -1262,8 +1574,10 @@ priority. Make a fresh request and check its actual decision in **Connections**.
 
 With no proxy outbound defined, unmatched traffic follows the final fallback,
 which defaults to `direct`. **Reset to default** keeps custom rules and bypass
+rules, reads saved Optimizer direct domains separately and adds them as direct
 rules while restoring a proxy fallback. **Full reset** replaces the document
-after confirmation. **Reset changes** restores the last applied document.
+after confirmation and re-adds the saved Optimizer direct domains as direct
+rules. **Reset changes** restores the last applied document.
 Both editing modes keep bypass preset downloads, custom sources, job progress
 and daemon readback of the applied document.
 
@@ -1301,15 +1615,20 @@ and High contrast render dark even on a light OS while System tracks OS theme ch
 form controls share one height formula. Settings is
 tab-based through the shared accessible `Tabs` component: the section tablist lists every
 settings section, **Appearance is active by default**, and clicking a tab reveals only that
-section's panel underneath while the Save/Reset toolbar and unsaved draft edits persist
-across tab switches. Inactive panels stay mounted with the native `hidden` attribute so
-each tab's `aria-controls` target exists while only the selected panel is visible.
+section's panel underneath. Unsaved draft edits persist across tab switches, and
+**Reset** and **Save** appear in the bottom bar while there are unsaved changes.
+**Reset** opens a confirmation before restoring defaults. Inactive panels stay mounted
+with the native `hidden` attribute so each tab's `aria-controls` target exists while
+only the selected panel is visible.
 Backup & restore lets
 you choose exact settings sections, choose whether **Include secrets in backup** is on
 (off by default; a visible note explains that plain backups with secrets are readable and
 that excluding secrets keeps current local secrets on restore), optionally encrypt the
 backup with a passphrase (ChaCha20-Poly1305 + PBKDF2-HMAC-SHA256), and restore only the
 included sections while displaying schema-1/2 validation errors clearly.
+**Export backup** and **Restore backup** sit directly below the **Backup JSON** editor.
+In Compact, use the circled **!** beside **Include secrets in backup** for details.
+A warning appears when the export includes secrets without encryption.
 
 `MonitoringScreen.tsx` (System -> Monitoring) polls `GET /v1/system/monitoring` every two
 seconds and shows managed storage totals, each storage location and config file with exact
@@ -1341,7 +1660,16 @@ Read **Route**, **Resolver** and **Path** for each answer. The sample policy
 sends `wiki.team.example` directly to local DNS and resolves `outside.example`
 through the tunnel. Your active rules determine which path each name uses.
 
-Open **Network → Routing Core → DNS**. Old `#dns` links still open this tab.
+In Compact, open **DNS** from the sidebar. In Detailed, open **Network →
+Routing Core → DNS**. The Compact path map shows whether queries use the
+physical network or the VPN, with the protocol beside the remote resolver.
+Select the circled **!** beside a heading or field for explanations. Expand
+**Pipeline details** to inspect resolver IDs and the pipeline generation.
+
+In Compact **Test DNS**, enter domains on separate lines or separate them
+with commas. Choose **A (IPv4)** or **AAAA (IPv6)** beside **Test sites**.
+
+Old `#dns` links still open this tab.
 If a previous core is still running after an update, the DNS tab keeps site tests
 and pipeline status available. Restart the updated core when it is safe to disconnect
 to restore resolver choices and the path map. On macOS, follow the
@@ -1588,8 +1916,9 @@ interactive actions on/off, profile-name visibility, widget refresh interval
 workspace app icon by default, built-in macOS SF Symbols, or one user-selected image
 converted and stored for the widget only; the app, Dock and menu-bar icons stay the
 workspace artwork). Changes save through the daemon settings API and apply on the next
-snapshot refresh; selective backups include the `native_surfaces` section. Native macOS
-VPN profile support uses the signed Network Extension system extension described in
+snapshot refresh. Selective backups include the `native_surfaces` section. In Compact,
+select the circled **!** beside the section heading for availability and refresh details.
+Native macOS VPN profile support uses the signed Network Extension system extension described in
 `spec/adr/0022-native-macos-profile.md` and the Permissions page above.
 
 ## Linux distribution support (UI-56..UI-65, ADR-0023)
@@ -1895,7 +2224,8 @@ window and leaves its webview loaded. On macOS, **Start minimized to tray** star
 with the window hidden while WebKit loads.
 
 On macOS, open **Settings → Window and tray → Show in Dock**, choose an option
-and save your settings. **Always** keeps the standard Dock icon.
+and save your settings. In Compact or a narrow Detailed window, select the
+circled **!** beside the selector for guidance. **Always** keeps the standard Dock icon.
 **Only when the window is visible** hides it when you minimize or hide the
 window. Switching to another app leaves the icon in place. **Never** keeps the
 icon hidden even with the window open. Hiding the icon also removes ordonnanz
